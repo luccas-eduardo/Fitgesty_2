@@ -73,11 +73,11 @@ after(() => {
 });
 
 test('Parte B (API + Seed): Starter tem 3 alunos, 3 equipamentos, 2 avisos, 1 tarefa, 0 leads e fica fora da busca em Campinas', async () => {
-  const loginStarter = await call('POST', '/api/login', { body: { email: 'starter@demo.com', password: '12345' } });
+  const loginStarter = await call('POST', '/api/login', { body: { email: 'starter@demo.com', password: '123456' } });
   assert.equal(loginStarter.status, 200);
   const tokStarter = loginStarter.body.token;
 
-  const loginPro = await call('POST', '/api/login', { body: { email: 'dono@demo.com', password: '12345' } });
+  const loginPro = await call('POST', '/api/login', { body: { email: 'dono@demo.com', password: '123456' } });
   assert.equal(loginPro.status, 200);
   const tokPro = loginPro.body.token;
 

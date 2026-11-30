@@ -24,10 +24,10 @@ const MESTRE = {
   email: (process.env.SUPER_ADMIN_EMAIL || 'mestre@demo.com').trim().toLowerCase(),
   senha: process.env.SUPER_ADMIN_PASSWORD || '12345'
 };
-const ADMIN = { email: 'dono@demo.com', senha: '12345' };
-const ADMIN_STARTER = { email: 'starter@demo.com', senha: '12345' };
-const FUNCIONARIO = { email: 'funcionario@demo.com', senha: '12345' };
-const ALUNO = { email: 'aluno@demo.com', senha: '12345' };
+const ADMIN = { email: 'dono@demo.com', senha: '123456' };
+const ADMIN_STARTER = { email: 'starter@demo.com', senha: '123456' };
+const FUNCIONARIO = { email: 'funcionario@demo.com', senha: '123456' };
+const ALUNO = { email: 'aluno@demo.com', senha: '123456' };
 
 const agora = Date.now();
 const atras = (dias, horas = 0) => new Date(agora - dias * 86400000 - horas * 3600000).toISOString();
@@ -119,7 +119,7 @@ async function popular() {
   });
   const maria = await db.insertMemberWithLogin(academyId, {
     name: 'Maria Souza', email: 'maria@demo.com', phone: '(00) 90000-0002',
-    plan: 'Premium Inclusivo', status: 'Ativo', accessibilityNeeds: 'Alto contraste e fonte ampliada'
+    plan: 'Premium Inclusivo', status: 'Ativo', accessibilityNeeds: 'Alto contraste e fonte ampliada', accessibilityConsent: true
   });
   await db.insertMemberWithLogin(academyId, {
     name: 'Pedro Lima', email: 'pedro@demo.com', phone: '(00) 90000-0003', plan: 'Estudante', status: 'Pendente'

@@ -310,7 +310,7 @@ test('segurança: IDOR entre academias retorna 404, Starter vê disponivel=false
       academyName: 'Academia Temporária Delete',
       ownerName: 'Dono Temp',
       ownerEmail: 'temp-del@teste.com',
-      password: '1234',
+      password: '123456',
       plan: 'Pro',
       cidade: 'Dourados',
       uf: 'MS'
@@ -456,7 +456,7 @@ test('frontend: Passo 0 + roteiro completo do aluno (sem resultado e com resulta
   findBtn('Pular').click();
   await new Promise(r => setImmediate(r));
 
-  assert.match(mountTarget.textContent, /Seus dados serão registrados somente no funil da academia escolhida/);
+  assert.match(mountTarget.textContent, /Seus dados serão enviados à academia escolhida e à equipe da plataforma FitGesty, que opera o serviço e pode consultá-los e excluí-los/);
   const chk = mountTarget.querySelector('input');
   chk.checked = true;
   chk.dispatchEvent({ type: 'change' });

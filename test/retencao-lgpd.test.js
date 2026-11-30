@@ -38,11 +38,11 @@ test('feliz: LP mostra o e-mail de privacidade (texto, sem mailto) e o prazo de 
   }
 });
 
-test('borda: os dois chats avisam o prazo de 12 meses no consentimento, mantendo a frase original', () => {
+test('borda: os dois chats avisam o prazo de 12 meses no consentimento, mantendo a frase do chat de lead e a nova frase do chat de aluno', () => {
   const bot = ler('lead-bot.js');
   const aluno = ler('lead-bot-aluno.js');
   assert.match(bot, /Seus dados serão usados apenas para este atendimento\. Você pode pedir a exclusão a qualquer momento\./);
-  assert.match(aluno, /Seus dados serão registrados somente no funil da academia escolhida\./);
+  assert.match(aluno, /Seus dados serão enviados à academia escolhida e à equipe da plataforma FitGesty, que opera o serviço e pode consultá-los e excluí-los\./);
   for (const [f, src] of [['lead-bot.js', bot], ['lead-bot-aluno.js', aluno]]) {
     const linha = src.split('\n').find((l) => /var LGPD_/.test(l)) || '';
     assert.match(linha, /12 meses/, `${f}: texto de consentimento sem o prazo de 12 meses`);

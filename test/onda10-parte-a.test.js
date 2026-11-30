@@ -198,14 +198,14 @@ test('SECURITY-3: criação de academia valida e-mail, recusa wildcards e retorn
   for (const bad of ['sem-arroba', '%@teste.com', 'a*b@teste.com', 'a_b@sub_dom.com', '_@teste.com']) {
     const r = await call('POST', '/api/superadmin/academies', {
       token: superToken,
-      body: { academyName: 'Acad Bad', ownerName: 'Dono Bad', ownerEmail: bad, password: '123', plan: 'Pro' }
+      body: { academyName: 'Acad Bad', ownerName: 'Dono Bad', ownerEmail: bad, password: '123456', plan: 'Pro' }
     });
     assert.equal(r.status, 400, `esperava 400 para ${bad}, veio ${r.status}`);
   }
 
   const dup = await call('POST', '/api/superadmin/academies', {
     token: superToken,
-    body: { academyName: 'Duplicada', ownerName: 'Outro', ownerEmail: 'dono-o10@teste.com', password: '999', plan: 'Pro' }
+    body: { academyName: 'Duplicada', ownerName: 'Outro', ownerEmail: 'dono-o10@teste.com', password: '999999', plan: 'Pro' }
   });
   assert.equal(dup.status, 409);
 
@@ -249,7 +249,9 @@ test('SECURITY-4: funcionário não edita members (403); admin só grava status 
     body: { tipo: 'Treino Maratona', minutos: 60, exercicios: muitos, finalizarSaida: false }
   });
   assert.equal(trCap.status, 201);
-  assert.equal(trCap.body.treino.xp, 4000, 'teto de 40 exercícios (4000 XP)');
+  // Regra nova: sem ficha salva valem no máximo 12 exercícios (1200 XP); o teto diário é 1500 XP
+  // (já houve 200 XP no dia, então sobram 1300 e o limite de 12 é o que vale).
+  assert.equal(trCap.body.treino.xp, 1200, 'teto de 12 exercícios sem ficha (1200 XP), dentro do teto diário de 1500');
 
   const dbSrc = lerBackendDb();
   const getMembersBlock = dbSrc.match(/async function getMembers\([\s\S]*?\n\}/);

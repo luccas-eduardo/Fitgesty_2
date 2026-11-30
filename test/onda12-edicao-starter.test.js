@@ -122,6 +122,7 @@ test('Parte A (feliz): dono edita dados completos, troca e-mail e redefine senha
       planEndDate: '2027-01-15',
       status: 'Pendente',
       accessibilityNeeds: 'Fonte ampliada',
+      accessibilityConsent: true,
       password: 'novaSenha123'
     }
   });

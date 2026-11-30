@@ -114,6 +114,7 @@ test('B4: GET/PUT /api/aluno/perfil — lê mensalidade/vencimento, edita dados 
       name: 'João Editado',
       phone: '(00) 90000-0999',
       accessibilityNeeds: 'Fonte ampliada',
+      accessibilityConsent: true,
       plan: 'Grátis',
       status: 'Inativo',
       email: 'hack@teste.com'
