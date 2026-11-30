@@ -13,7 +13,7 @@ process.env.FITGESTY_LOCAL_DB = '1';
 // Credenciais de teste do modo local (só se não vierem do ambiente).
 // Defaults de produção em backend/db.js e backend/server.js não são alterados.
 if (!process.env.SUPER_ADMIN_EMAIL) process.env.SUPER_ADMIN_EMAIL = 'mestre@example.com';
-if (!process.env.SUPER_ADMIN_PASSWORD) process.env.SUPER_ADMIN_PASSWORD = '12345';
+if (!process.env.SUPER_ADMIN_PASSWORD) process.env.SUPER_ADMIN_PASSWORD = 'mestre123';
 
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -22,12 +22,12 @@ const { dbPath, localFetch } = require('../backend/local-db');
 
 const MESTRE = {
   email: (process.env.SUPER_ADMIN_EMAIL || 'mestre@example.com').trim().toLowerCase(),
-  senha: process.env.SUPER_ADMIN_PASSWORD || '12345'
+  senha: process.env.SUPER_ADMIN_PASSWORD || 'mestre123'
 };
-const ADMIN = { email: 'dono@example.com', senha: '123456' };
-const ADMIN_STARTER = { email: 'starter@example.com', senha: '123456' };
-const FUNCIONARIO = { email: 'funcionario@example.com', senha: '123456' };
-const ALUNO = { email: 'aluno@example.com', senha: '123456' };
+const ADMIN = { email: 'dono@example.com', senha: 'senha1234' };
+const ADMIN_STARTER = { email: 'starter@example.com', senha: 'senha1234' };
+const FUNCIONARIO = { email: 'funcionario@example.com', senha: 'senha1234' };
+const ALUNO = { email: 'aluno@example.com', senha: 'senha1234' };
 
 const agora = Date.now();
 const atras = (dias, horas = 0) => new Date(agora - dias * 86400000 - horas * 3600000).toISOString();

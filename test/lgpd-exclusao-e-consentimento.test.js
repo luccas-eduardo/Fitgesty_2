@@ -192,12 +192,14 @@ test('portal do aluno: PUT /api/aluno/perfil exige o consentimento para acessibi
 test('telas: o campo mostra a finalidade e tem a caixa de consentimento (painel, edição e portal)', () => {
   const FINALIDADE = 'Dado de saúde, opcional: usado só para orientar o treino.';
   const CONSENT = 'Autorizo o uso desta informação para adaptar meu treino';
+  const CONSENT_GESTOR = 'O aluno autorizou o uso desta informação para adaptar o treino';
   const admin = ler('frontend/public/admin.html');
   const aluno = ler('frontend/public/aluno.html');
   const editar = ler('frontend/public/admin-aluno-editar.js');
   for (const [nome, src] of [['admin.html', admin], ['aluno.html', aluno], ['admin-aluno-editar.js', editar]]) {
     assert.ok(src.includes(FINALIDADE), `${nome} sem o texto de finalidade`);
-    assert.ok(src.includes(CONSENT), `${nome} sem a caixa de consentimento`);
+    // O painel do gestor fala na terceira pessoa; o portal do aluno e o formulário de edição, na primeira.
+    assert.ok(src.includes(nome === 'admin.html' ? CONSENT_GESTOR : CONSENT), `${nome} sem a caixa de consentimento`);
   }
   assert.match(admin, /id="memAccessConsent"[^>]*type="checkbox"|type="checkbox"[^>]*id="memAccessConsent"/);
   assert.match(aluno, /id="perfilAccessConsent"[^>]*type="checkbox"|type="checkbox"[^>]*id="perfilAccessConsent"/);
@@ -217,15 +219,15 @@ test('borda: a_c@x.com e abc@x.com não colidem na criação, e o código não u
 });
 
 // ── 5. Senha mínima ────────────────────────────────────────────────────────
-test('erro/feliz: senha de 5 caracteres é recusada no cadastro e 6 é aceita', async () => {
-  const curta = await call('POST', '/api/members', { token: tokenA, body: { name: 'Senha Curta', email: 'curta@teste.com', password: '12345' } });
+test('erro/feliz: senha de 7 caracteres é recusada no cadastro e 8 é aceita', async () => {
+  const curta = await call('POST', '/api/members', { token: tokenA, body: { name: 'Senha Curta', email: 'curta@teste.com', password: '1234567' } });
   assert.equal(curta.status, 400);
-  assert.match(curta.body.error, /6 caracteres/);
+  assert.match(curta.body.error, /8 caracteres/);
   assert.equal(await db.getUserByEmail('curta@teste.com'), null);
   const lista = (await call('GET', '/api/members', { token: tokenA })).body;
   assert.ok(!lista.some((m) => m.email === 'curta@teste.com'), 'o aluno não pode ser criado pela metade');
 
-  const ok = await call('POST', '/api/members', { token: tokenA, body: { name: 'Senha Ok', email: 'seis@teste.com', password: '123456' } });
+  const ok = await call('POST', '/api/members', { token: tokenA, body: { name: 'Senha Ok', email: 'seis@teste.com', password: '12345678' } });
   assert.equal(ok.status, 201);
   assert.ok(await db.getUserByEmail('seis@teste.com'));
 });

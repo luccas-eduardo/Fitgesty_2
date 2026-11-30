@@ -100,14 +100,14 @@ async function deleteAcademy(id) {
 
 // ── Retenção de 12 meses (ADR-014) ─────────────────────────────────────────
 // Leads (donos e alunos): "aguardando_retorno" e "descartado" saem após 12 meses; novo, em_contato
-// e matriculado ficam (o lead é guardado até virar cliente). Pedidos de privacidade: concluido/descartado.
+// e matriculado ficam (o lead é guardado até virar cliente). Pedidos de privacidade: concluido.
 // Acessos e treinos de alunos: o ADR-014 NÃO define prazo; por isso não há purga automática deles
 // (pendência registrada no relatório do achado L3; só são apagados na exclusão do aluno/academia).
 const STATUS_LEADS = ['aguardando_retorno', 'descartado'];
 const STATUS_RETENCAO = {
   leads_demonstracao: STATUS_LEADS,
   leads_alunos: STATUS_LEADS,
-  pedidos_privacidade: ['concluido', 'descartado']
+  pedidos_privacidade: ['concluido']
 };
 const STATUS_FINAIS = ['concluido', 'descartado', 'aguardando_retorno'];
 const MESES_RETENCAO = 12;

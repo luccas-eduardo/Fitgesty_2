@@ -12,6 +12,14 @@
 
 const db = require('../db');
 const { STATUS, send, parseBody } = require('../http-utils');
+const { createRateLimiter } = require('../security');
+
+// Trocas de e-mail de aluno por admin: reduz a enumeração de e-mails de outras academias (o e-mail de
+// login é único no sistema todo, então o conflito em si não some; só fica caro de varrer).
+const TROCAS_EMAIL_MAX = 10;
+const TROCAS_EMAIL_JANELA_MS = 60 * 60 * 1000;
+const limiteTrocaEmail = createRateLimiter({ max: TROCAS_EMAIL_MAX, windowMs: TROCAS_EMAIL_JANELA_MS });
+const resetLimiteTrocaEmail = () => limiteTrocaEmail.reset();
 
 // Data de vencimento do plano do aluno: vazia (sem data) ou AAAA-MM-DD válida.
 const dataIsoValida = (v) => v === undefined || v === null || v === ''
@@ -106,6 +114,19 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
         return done(STATUS.FORBIDDEN, { error: 'Registro não pertence à sua academia.' });
       }
       if (!dataIsoValida(payload.planEndDate)) return done(STATUS.BAD_REQUEST, { error: MSG_DATA_VENCIMENTO });
+      if (payload.email !== undefined
+        && String(payload.email || '').trim().toLowerCase() !== String(existing.email || '').trim().toLowerCase()) {
+        const chave = String(session.userId || academyId);
+        const bloqueio = limiteTrocaEmail.peek(chave);
+        if (bloqueio.blocked) {
+          send(res, STATUS.TOO_MANY_REQUESTS, {
+            error: 'Muitas trocas de e-mail em pouco tempo. Tente novamente mais tarde.',
+            retryAfterSec: bloqueio.retryAfterSec
+          }, { 'Retry-After': String(bloqueio.retryAfterSec) }, req);
+          return true;
+        }
+        limiteTrocaEmail.record(chave);
+      }
       const camposPermitidos = {};
       if (payload.name !== undefined) camposPermitidos.name = payload.name;
       if (payload.email !== undefined) camposPermitidos.email = payload.email;
@@ -146,4 +167,4 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
   return done(STATUS.METHOD_NOT_ALLOWED, { error: 'Método não permitido' });
 }
 
-module.exports = { handle };
+module.exports = { handle, resetLimiteTrocaEmail };

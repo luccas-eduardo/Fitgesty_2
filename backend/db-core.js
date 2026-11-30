@@ -14,7 +14,7 @@ const LOCAL_DB = process.env.FITGESTY_LOCAL_DB === '1';
 const localFetch = LOCAL_DB ? require('./local-db').localFetch : null;
 
 // Senha mínima única (aluno, admin e superadmin).
-const SENHA_MIN = 6;
+const SENHA_MIN = 8;
 
 // Hash legado = texto puro ou SHA-256 sem sal (sem ':'). Só é aceito para o login migrá-lo para scrypt.
 function isLegacyHash(stored) {

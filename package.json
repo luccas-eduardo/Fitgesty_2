@@ -6,7 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "node backend/server.js",
-    "dev:local": "FITGESTY_LOCAL_DB=1 SUPER_ADMIN_EMAIL=mestre@example.com SUPER_ADMIN_PASSWORD=12345 node backend/server.js",
+    "dev:local": "FITGESTY_LOCAL_DB=1 SUPER_ADMIN_EMAIL=mestre@example.com SUPER_ADMIN_PASSWORD=mestre123 node backend/server.js",
     "seed:local": "FITGESTY_LOCAL_DB=1 node scripts/seed-local.js --reset",
     "test": "node --test",
     "sync": "bash scripts/sync.sh"

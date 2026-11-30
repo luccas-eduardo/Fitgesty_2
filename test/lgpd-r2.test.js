@@ -87,7 +87,7 @@ test('L1 feliz: lead aguardando_retorno ou descartado com mais de 12 meses expir
   assert.deepEqual(lgpd.STATUS_RETENCAO.leads_alunos, lgpd.STATUS_RETENCAO.leads_demonstracao);
 });
 
-test('L1 borda: pedidos de privacidade continuam expirando por concluido/descartado; padrão de selecionarExpirados mantido', () => {
+test('L1 borda: pedidos de privacidade continuam expirando por concluido; padrão de selecionarExpirados mantido', () => {
   const regs = [
     { id: 'c', status: 'concluido', criado_em: VELHO },
     { id: 'a', status: 'aberto', criado_em: VELHO }

@@ -310,7 +310,7 @@ test('segurança: IDOR entre academias retorna 404, Starter vê disponivel=false
       academyName: 'Academia Temporária Delete',
       ownerName: 'Dono Temp',
       ownerEmail: 'temp-del@teste.com',
-      password: '123456',
+      password: 'senha1234',
       plan: 'Pro',
       cidade: 'Dourados',
       uf: 'MS'

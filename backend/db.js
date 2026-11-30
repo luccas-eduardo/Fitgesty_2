@@ -111,7 +111,6 @@ async function initDb() {
           created_at: new Date().toISOString()
         }
       });
-      console.log('✓ Login Mestre configurado');
     }
   } catch (err) {
     console.error('Erro ao inicializar Login Mestre:', err.message);
@@ -282,6 +281,9 @@ async function getUserById(id) {
 
 
 
+// Mesma mensagem para conflito na própria academia ou em outra: não revela onde o e-mail existe.
+const MSG_EMAIL_INDISPONIVEL = 'Este e-mail não pode ser usado. Escolha outro.';
+
 async function insertMemberWithLogin(academyId, data, gestorId) {
   const cleanEmail = String(data.email).trim().toLowerCase();
   const senha = String(data.password || '').trim();
@@ -371,11 +373,11 @@ async function updateMember(id, data, gestorId) {
         single: true
       });
       if (dupMember && String(dupMember.id) !== String(id)) {
-        throw Object.assign(new Error('Este e-mail já está em uso por outro aluno nesta academia.'), { statusCode: 409 });
+        throw Object.assign(new Error(MSG_EMAIL_INDISPONIVEL), { statusCode: 409 });
       }
       const dupUser = await getUserByEmail(cleanEmail);
       if (dupUser && String(dupUser.memberId || '') !== String(id)) {
-        throw Object.assign(new Error('Este e-mail já está cadastrado em outro acesso.'), { statusCode: 409 });
+        throw Object.assign(new Error(MSG_EMAIL_INDISPONIVEL), { statusCode: 409 });
       }
       patch.email = cleanEmail;
       userPatch.email = cleanEmail;
@@ -528,7 +530,8 @@ async function deleteEquipamento(academyId, id) {
 }
 
 async function getAnnouncements(academyId) {
-  const q = academyId ? `academy_id=eq.${encodeURIComponent(academyId)}&order=created_at.desc` : 'order=created_at.desc';
+  if (!academyId) return []; // tenant obrigatório: sem academia, nada é lido
+  const q = `academy_id=eq.${encodeURIComponent(academyId)}&order=created_at.desc`;
   const rows = await sbFetch('announcements', { query: q });
   return (rows || []).map(mapAnnouncement);
 }
@@ -556,7 +559,8 @@ async function deleteAnnouncement(academyId, id) {
 
 // ── TAREFAS OPERACIONAIS (HOJE) ───────────────────────────────────────────
 async function getTasks(academyId) {
-  const q = academyId ? `academy_id=eq.${encodeURIComponent(academyId)}&order=created_at.desc` : 'order=created_at.desc';
+  if (!academyId) return []; // tenant obrigatório: sem academia, nada é lido
+  const q = `academy_id=eq.${encodeURIComponent(academyId)}&order=created_at.desc`;
   return (await orFallback(sbFetch('tasks', { query: q }), [])) || [];
 }
 

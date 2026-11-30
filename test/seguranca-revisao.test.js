@@ -54,7 +54,7 @@ const postAdmin = (body) => chamar(superadmin, { method: 'POST', pathname: '/api
 
 // ── 1. hash fora da resposta + academia inexistente ───────────────────────
 test('admin criado: resposta sem password_hash e sem scrypt', async () => {
-  const res = await postAdmin({ academyId: 'a1', name: 'Gi', email: 'gi@x.com', password: 'abcdef' });
+  const res = await postAdmin({ academyId: 'a1', name: 'Gi', email: 'gi@x.com', password: 'abcdef12' });
   assert.equal(res.status, 200);
   const texto = JSON.stringify(res.payload);
   assert.ok(!/password_hash|passwordHash|scrypt/i.test(texto), texto);
@@ -62,7 +62,7 @@ test('admin criado: resposta sem password_hash e sem scrypt', async () => {
 });
 
 test('admin: academyId inexistente é recusado e nada é criado', async () => {
-  const res = await postAdmin({ academyId: 'nao-existe', email: 'gi@x.com', password: 'abcdef' });
+  const res = await postAdmin({ academyId: 'nao-existe', email: 'gi@x.com', password: 'abcdef12' });
   assert.equal(res.status, 404);
   assert.equal(fakeDb.upsertChamado, 0);
 });
@@ -73,11 +73,11 @@ test('admin: campos ausentes retornam 400', async () => {
 });
 
 // ── 3. senha mínima ───────────────────────────────────────────────────────
-test('senha do admin: 5 caracteres recusa, 6 aceita', async () => {
-  const curta = await postAdmin({ academyId: 'a1', email: 'gi@x.com', password: '12345' });
+test('senha do admin: 7 caracteres recusa, 8 aceita', async () => {
+  const curta = await postAdmin({ academyId: 'a1', email: 'gi@x.com', password: '1234567' });
   assert.equal(curta.status, 400);
   assert.equal(fakeDb.upsertChamado, 0);
-  const ok = await postAdmin({ academyId: 'a1', email: 'gi@x.com', password: '123456' });
+  const ok = await postAdmin({ academyId: 'a1', email: 'gi@x.com', password: '12345678' });
   assert.equal(ok.status, 200);
 });
 
@@ -95,7 +95,7 @@ test('erro de banco na criação de academia não vaza detalhe', async () => {
   try {
     const res = await chamar(superadmin, {
       method: 'POST', pathname: '/api/superadmin/academies',
-      body: { academyName: 'N', ownerName: 'O', ownerEmail: 'o@x.com', password: 'abcdef', cidade: 'Recife', uf: 'PE' }
+      body: { academyName: 'N', ownerName: 'O', ownerEmail: 'o@x.com', password: 'abcdef12', cidade: 'Recife', uf: 'PE' }
     });
     assert.equal(res.status, 500);
     assert.ok(!/academies|constraint/.test(JSON.stringify(res.payload)));

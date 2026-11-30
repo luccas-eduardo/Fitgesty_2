@@ -14,7 +14,8 @@ const limits = require('../rate-limits');
 const security = require('../security');
 const webauthn = require('../webauthn');
 const biometriaStore = require('../biometria-store');
-const { verifyPassword } = require('../db-core');
+const { verifyPasswordAsync } = require('../db-core');
+const { montarAllowCredentials } = require('../biometric-login');
 const { STATUS, send, parseBody, getSession, getRedirectForRole, safeEqual, checkAcademyActive } = require('../http-utils');
 
 const MAX_CHALLENGES = 10000;
@@ -98,13 +99,6 @@ function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
 }
 
-// Identificador sintético (32 bytes em base64url, o tamanho de uma credencial real) derivado do e-mail
-// com um segredo do servidor. É determinístico por e-mail e não corresponde a nenhuma credencial real.
-function credencialSinteticaPara(cleanEmail) {
-  const chave = crypto.createHmac('sha256', String(auth.JWT_SECRET)).update('fitgesty:webauthn:allow-decoy:v1').digest();
-  return crypto.createHmac('sha256', chave).update(cleanEmail).digest().toString('base64url');
-}
-
 function extractCredId(id, rawId) {
   if (rawId) {
     const rawBuf = webauthn.base64urlToBuffer(String(rawId));
@@ -160,7 +154,7 @@ function requireAlunoSession(req, res, { requirePwd = false } = {}) {
 async function exigirSenhaAtual(req, res, session, body) {
   const senha = body && typeof body.password === 'string' ? body.password : '';
   const user = senha ? await db.getUserById(session.userId) : null;
-  const ok = !!user && user.role === 'aluno' && !!(await verifyPassword(senha, user.passwordHash || user.password_hash));
+  const ok = !!user && user.role === 'aluno' && !!(await verifyPasswordAsync(senha, user.passwordHash || user.password_hash));
   if (!ok) {
     send(res, STATUS.UNAUTHORIZED, { error: MSG_SENHA_CADASTRO }, {}, req);
     return null;
@@ -360,13 +354,10 @@ async function handleLoginOptions(req, res) {
     exp: nowFn() + LOGIN_TTL_MS
   });
 
-  // Anti-oráculo: sem credencial real (e-mail inexistente ou sem biometria), allowCredentials leva UM
-  // identificador sintético estável (HMAC do e-mail), do tamanho de uma credencial real, que nunca casa
-  // com credencial cadastrada. Risco residual: e-mail com 2 ou mais passkeys mostra 2 ou mais entradas e
-  // ainda se distingue. O comportamento do navegador com o id sintético só se valida em aparelho real.
-  const allowCredentials = credenciais.length
-    ? credenciais.map(c => ({ type: 'public-key', id: c.credentialId }))
-    : [{ type: 'public-key', id: credencialSinteticaPara(cleanEmail) }];
+  // Anti-oráculo: a lista tem sempre o teto de entradas (reais + sintéticas determinísticas, embaralhadas
+  // por e-mail); ver backend/biometric-login.js. Risco residual (tamanho do id) aceito no ADR-015.
+  // O comportamento do navegador com ids sintéticos só se valida em aparelho real.
+  const allowCredentials = montarAllowCredentials(cleanEmail, credenciais);
   return send(res, STATUS.OK, {
     challengeId,
     challenge,

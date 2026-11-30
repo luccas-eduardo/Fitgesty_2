@@ -16,7 +16,7 @@ const { validateStudentLeadPayload } = require('../captacao-validation');
 const { validatePedidoPrivacidade } = require('../privacidade-validation');
 const {
   STATUS, send, parseBody, getSession, getBearerToken, getBrowserSession,
-  getRedirectForRole, safeEqual
+  getRedirectForRole, safeEqual, checkAcademyActive
 } = require('../http-utils');
 
 // Modo demonstração por API (/api/login com demoRole) emitia token isDemo sem credencial alguma.
@@ -102,13 +102,21 @@ async function handleLogin(req, res) {
   // Rate limit: bloqueia ANTES de verificar a senha (não gasta scrypt nem confirma acerto durante o bloqueio).
   const ip = security.clientIp(req);
   const emailKey = `${ip}|${cleanEmail}`;
-  const blocked = [limits.loginLimiter.peek(emailKey), limits.loginIpLimiter.peek(ip)].find(p => p.blocked);
+  // Contador por conta (independente do IP): cobre muitos IPs contra o mesmo e-mail. Chave truncada
+  // para um e-mail gigante não ocupar memória no mapa.
+  const accountKey = cleanEmail.slice(0, 254);
+  const blocked = [
+    limits.loginLimiter.peek(emailKey),
+    limits.loginIpLimiter.peek(ip),
+    limits.loginAccountLimiter.peek(accountKey)
+  ].find(p => p.blocked);
   if (blocked) {
     return tooManyRequests(res, req, blocked.retryAfterSec, 'Muitas tentativas de login. Aguarde alguns minutos e tente novamente.');
   }
   const loginFalhou = () => {
     limits.loginLimiter.record(emailKey);
     limits.loginIpLimiter.record(ip);
+    limits.loginAccountLimiter.record(accountKey);
     return send(res, STATUS.UNAUTHORIZED, { error: 'E-mail ou senha inválidos.' }, {}, req);
   };
 
@@ -161,7 +169,8 @@ async function handleLogin(req, res) {
     }
   }
 
-  // Senha correta: zera as falhas desta combinação IP+e-mail.
+  // Senha correta: zera as falhas desta combinação IP+e-mail. O contador por conta NÃO é zerado: quem
+  // acerta a senha não devolve o orçamento de palpites a quem ataca a mesma conta de outros IPs.
   limits.loginLimiter.clear(emailKey);
 
   let user = validUsers[0];
@@ -210,11 +219,15 @@ async function handleLogin(req, res) {
 }
 
 // ── VALIDAÇÃO DE SESSÃO ATIVA (/api/auth/me) ──────────────────────────────
-function handleMe(req, res) {
+// Revalida como as rotas de sessão: academia suspensa 403; usuário/membro excluído 401. Sem isso o
+// auth-guard liberava a página para um token emitido antes da suspensão ou da exclusão.
+async function handleMe(req, res) {
   const activeSession = getSession(req);
   if (!activeSession) {
     return send(res, STATUS.UNAUTHORIZED, { error: 'Sessão inválida ou expirada.' }, {}, req);
   }
+  const academia = await checkAcademyActive(activeSession);
+  if (!academia.ok) return send(res, academia.status, { error: academia.error }, {}, req);
   return send(res, STATUS.OK, {
     id: activeSession.userId,
     memberId: activeSession.memberId || null,
@@ -314,7 +327,7 @@ async function handlePedidoPrivacidade(req, res) {
 async function handle({ req, res, pathname, method, searchParams }) {
   if (pathname === '/api/logout' && method === 'POST') { handleLogout(req, res); return true; }
   if (pathname === '/api/login' && method === 'POST') { await handleLogin(req, res); return true; }
-  if (pathname === '/api/auth/me' && method === 'GET') { handleMe(req, res); return true; }
+  if (pathname === '/api/auth/me' && method === 'GET') { await handleMe(req, res); return true; }
   if (pathname === '/api/leads/capturar' && method === 'POST') { await handleLeadCapture(req, res); return true; }
   if (pathname === '/api/captacao/academias' && method === 'GET') { await handleCaptacaoAcademias(req, res, searchParams); return true; }
   if (pathname === '/api/captacao/aluno' && method === 'POST') { await handleCaptacaoAluno(req, res); return true; }

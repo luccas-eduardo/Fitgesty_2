@@ -280,7 +280,10 @@ test('A6: entradas expiradas saem em ordem e o mapa volta a aceitar chaves novas
   const rl = security.createRateLimiter({ max: 5, windowMs: 1000, now: () => t, maxKeys: 3 });
   rl.record('a'); t += 10; rl.record('b'); t += 10; rl.record('c');
   assert.equal(rl.size(), 3);
-  assert.equal(rl.peek('d').blocked, true, 'saturado: chave nova recusada');
+  // R1: saturado, a chave nova NÃO é bloqueada (sem DoS global), mas também não é gravada.
+  assert.equal(rl.peek('d').blocked, false, 'saturado: chave nova passa, sem bloquear');
+  assert.equal(rl.record('d'), 0);
+  assert.equal(rl.size(), 3, 'teto de memória preservado');
   t += 995; // 'a' e 'b' expiraram, 'c' não
   assert.equal(rl.peek('d').blocked, false);
   assert.equal(rl.record('d'), 1);
@@ -296,8 +299,8 @@ test('A7: contador da vítima com 4 falhas sobrevive ao teto e continua bloquean
   for (let i = 0; i < 4; i++) rl.record('vitima');
   rl.record('x'); rl.record('y');
   assert.equal(rl.size(), 3);
-  // atacante entra com chaves novas: são recusadas, ninguém é evictado
-  assert.equal(rl.peek('atacante').blocked, true);
+  // atacante entra com chaves novas: não são gravadas (R1: e também não bloqueiam ninguém), ninguém é evictado
+  assert.equal(rl.peek('atacante').blocked, false);
   assert.equal(rl.record('atacante'), 0);
   assert.equal(rl.size(), 3);
   assert.equal(rl.record('vitima'), 5);

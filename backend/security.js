@@ -100,8 +100,10 @@ function clientIp(req, env = process.env) {
   if (!Number.isInteger(hops) || hops < 1) return socketIp;
   const chain = String(req.headers?.['x-forwarded-for'] || '')
     .split(',').map(p => p.trim()).filter(Boolean);
-  if (!chain.length) return socketIp;
-  return chain[Math.max(0, chain.length - hops)];
+  // Lista mais curta que N: TRUST_PROXY excede os saltos reais, então toda a lista é controlada pelo
+  // cliente. Nesse caso o único dado confiável é o endereço da conexão.
+  if (chain.length < hops) return socketIp;
+  return chain[chain.length - hops];
 }
 
 // Em produção sem TRUST_PROXY o IP visto é o do proxy da plataforma: todos os clientes dividem
@@ -117,6 +119,8 @@ function warnTrustProxyAusente(env = process.env, log = console.warn) {
 // ── RATE LIMITING EM MEMÓRIA ──────────────────────────────────────────────
 // Janela fixa por chave. `now` é injetável para teste. Limitação: estado por processo (não distribuído)
 // e perdido ao reiniciar; em mais de uma instância o limite efetivo é N x max.
+// Mapa saturado (maxKeys chaves vivas): fail-open para chave NOVA (não bloqueia, não grava) e nunca
+// evicta chave viva. Fail-closed aqui seria DoS global: bastaria encher o mapa para barrar todo mundo.
 // Todas as chaves usam a mesma janela e resetAt = now()+windowMs na criação, então a ordem de inserção
 // do Map é também a ordem de expiração: a expiração só olha a frente do Map (custo O(expiradas)),
 // nunca varre o mapa inteiro por requisição.
@@ -142,38 +146,35 @@ function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
     }
   }
 
-  // Mapa cheio mesmo após expirar as vencidas? Devolve o menor resetAt (a mais antiga), ou null se há espaço.
-  // Nunca evicta chave viva: contador com falhas recentes (ex.: vítima com 4/5) não pode ser liberado
-  // para dar lugar a chave nova. Saturado = chave nova recusada (fail-closed) até alguma expirar.
+  // Mapa cheio de chaves VIVAS mesmo após expirar as vencidas? Custo O(expiradas + 1): o sweep para na
+  // primeira viva e size é O(1). Nunca evicta chave viva: contador com falhas recentes (ex.: vítima com
+  // 4/5) não pode ser liberado para dar lugar a chave nova.
   function saturado() {
-    if (entries.size < maxKeys) return null;
+    if (entries.size < maxKeys) return false;
     sweep();
-    if (entries.size < maxKeys) return null;
-    for (const e of entries.values()) return e.resetAt;
-    return null;
+    return entries.size >= maxKeys;
   }
 
   const timer = setInterval(sweep, Math.max(1000, Math.min(windowMs, 60 * 1000)));
   if (typeof timer.unref === 'function') timer.unref();
 
   return {
-    // Já estourou o limite? Não altera o contador.
+    // Já estourou o limite? Não altera o contador. Chave sem contador vivo nunca está bloqueada,
+    // mesmo com o mapa saturado (senão um atacante com muitas chaves bloquearia todo mundo).
     peek(key) {
       const e = live(key);
       if (e && e.count >= max) {
         return { blocked: true, retryAfterSec: Math.max(1, Math.ceil((e.resetAt - now()) / 1000)) };
       }
-      if (!e) {
-        const ate = saturado();
-        if (ate !== null) return { blocked: true, retryAfterSec: Math.max(1, Math.ceil((ate - now()) / 1000)) };
-      }
       return { blocked: false, retryAfterSec: 0 };
     },
-    // Registra uma ocorrência (falha de login, requisição...).
+    // Registra uma ocorrência (falha de login, requisição...). Com o mapa saturado a chave NOVA não é
+    // gravada (devolve 0): teto de memória preservado e nenhum contador vivo é descartado.
+    // Trade-off: chaves novas ficam sem contagem enquanto o mapa estiver cheio; as já contadas seguem limitadas.
     record(key) {
       let e = live(key);
       if (!e) {
-        if (saturado() !== null) return 0; // mapa cheio de chaves vivas: recusa a chave nova
+        if (saturado()) return 0;
         e = { count: 0, resetAt: now() + windowMs };
         entries.set(key, e);
       }

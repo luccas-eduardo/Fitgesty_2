@@ -115,14 +115,14 @@ test('S5: avisa em produção sem TRUST_PROXY; calado quando definido ou fora de
 });
 
 // ── S7: rate limiter não descarta chave bloqueada ─────────────────────────
-test('S7: chave bloqueada sobrevive ao teto; não bloqueada é descartada primeiro', () => {
+test('S7: chave bloqueada sobrevive ao teto; chave nova não evicta ninguém', () => {
   let t = 1000;
   const rl = security.createRateLimiter({ max: 2, windowMs: 60000, now: () => t, maxKeys: 3 });
   rl.record('bloq'); rl.record('bloq');
   rl.record('a');
   rl.record('b');
   assert.equal(rl.size(), 3);
-  rl.record('c'); // cheio: descarta 'a' (não bloqueada, mais antiga), nunca 'bloq'
+  rl.record('c'); // cheio de chaves vivas: 'c' não é gravada; ninguém é descartado, nunca 'bloq'
   assert.equal(rl.peek('bloq').blocked, true);
   assert.equal(rl.size(), 3);
   rl.record('d');
@@ -130,15 +130,15 @@ test('S7: chave bloqueada sobrevive ao teto; não bloqueada é descartada primei
   rl.reset();
 });
 
-test('S7: com todas as chaves bloqueadas, a nova chave é recusada (fail-closed)', () => {
+test('S7: com todas as chaves bloqueadas, a nova chave não é gravada nem bloqueada (R1: sem DoS global)', () => {
   let t = 1000;
   const rl = security.createRateLimiter({ max: 1, windowMs: 60000, now: () => t, maxKeys: 2 });
   rl.record('x'); rl.record('y');
   assert.equal(rl.peek('x').blocked, true);
   assert.equal(rl.peek('y').blocked, true);
-  assert.equal(rl.peek('novo').blocked, true, 'chave nova não pode burlar o teto');
-  rl.record('novo');
-  assert.equal(rl.size(), 2);
+  assert.equal(rl.peek('novo').blocked, false, 'chave nova não é bloqueada: senão o mapa cheio vira DoS global');
+  assert.equal(rl.record('novo'), 0);
+  assert.equal(rl.size(), 2, 'mas também não burla o teto de memória');
   assert.equal(rl.peek('x').blocked, true);
   t += 61000; // expiram: volta ao normal
   assert.equal(rl.peek('novo').blocked, false);

@@ -360,11 +360,11 @@ test('borda: e-mail com maiúsculas/espaços, signCount=0 aceito, 2 aparelhos e 
   const aposRemocaoEc2 = await loginComDispositivo('aluno-b-wa@teste.com', ec2, { signCount: 6 });
   assert.equal(aposRemocaoEc2.verRes.status, 200);
 
-  // E-mail inexistente devolve a mesma forma, com um único id sintético (ver webauthn-oraculo.test.js)
+  // E-mail inexistente devolve a mesma forma, com o teto de ids sintéticos (ver webauthn-oraculo.test.js)
   const inex = await call('POST', '/api/webauthn/login-options', { body: { email: 'nao-existe@teste.com' } });
   assert.equal(inex.status, 200);
   assert.ok(inex.body.challengeId && inex.body.challenge && inex.body.rpId);
-  assert.equal(inex.body.allowCredentials.length, 1);
+  assert.equal(inex.body.allowCredentials.length, 5);
   assert.equal(inex.body.allowCredentials[0].type, 'public-key');
 });
 

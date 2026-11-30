@@ -105,22 +105,23 @@ const formaDe = (b) => ({
 });
 
 // FELIZ
-test('e-mail inexistente e e-mail sem biometria devolvem a mesma forma, com um id sintético', async () => {
+test('e-mail inexistente e e-mail sem biometria devolvem a mesma forma, com ids sintéticos', async () => {
   const inexistente = await optionsPara('ninguem-or@teste.com');
   const semBio = await optionsPara('sem-bio-or@teste.com');
   assert.equal(inexistente.status, 200);
   assert.equal(semBio.status, 200);
-  assert.equal(inexistente.body.allowCredentials.length, 1);
-  assert.equal(semBio.body.allowCredentials.length, 1);
+  assert.equal(inexistente.body.allowCredentials.length, 5);
+  assert.equal(semBio.body.allowCredentials.length, 5);
   assert.deepEqual(formaDe(inexistente.body), formaDe(semBio.body));
-  assert.notEqual(inexistente.body.allowCredentials[0].id, semBio.body.allowCredentials[0].id);
+  assert.notDeepEqual(inexistente.body.allowCredentials.map(c => c.id), semBio.body.allowCredentials.map(c => c.id));
 });
 
 test('e-mail com biometria devolve a credencial real, com a mesma forma e tamanho do sintético', async () => {
   const real = await optionsPara('com-bio-or@teste.com');
   const falso = await optionsPara('ninguem-or@teste.com');
   assert.equal(real.status, 200);
-  assert.deepEqual(real.body.allowCredentials.map(c => c.id), [dados.credA]);
+  assert.ok(real.body.allowCredentials.some(c => c.id === dados.credA));
+  assert.equal(real.body.allowCredentials.length, 5);
   assert.deepEqual(formaDe(real.body), formaDe(falso.body));
 });
 
@@ -128,10 +129,11 @@ test('e-mail com biometria devolve a credencial real, com a mesma forma e tamanh
 test('o id sintético é estável para o mesmo e-mail (inclusive com caixa e espaços) e nunca é credencial real', async () => {
   const a = await optionsPara('ninguem-or@teste.com');
   const b = await optionsPara('  NINGUEM-OR@Teste.com ');
-  assert.equal(a.body.allowCredentials[0].id, b.body.allowCredentials[0].id);
-  const sintetico = a.body.allowCredentials[0].id;
-  assert.equal(await biometriaStore.buscarPorCredentialId(sintetico), null);
-  assert.equal(webauthn.base64urlToBuffer(sintetico).length, 32);
+  assert.deepEqual(a.body.allowCredentials, b.body.allowCredentials);
+  for (const { id } of a.body.allowCredentials) {
+    assert.equal(await biometriaStore.buscarPorCredentialId(id), null);
+    assert.equal(webauthn.base64urlToBuffer(id).length, 32);
+  }
 });
 
 test('resultado idêntico com mais de um aluno no mesmo e-mail (credenciais reunidas)', async () => {
@@ -142,18 +144,21 @@ test('resultado idêntico com mais de um aluno no mesmo e-mail (credenciais reun
     for (const c of await biometriaStore.listarAtivasPorUsuario(u.id)) esperado.push(c.credentialId);
   }
   const r = await optionsPara('com-bio-or@teste.com');
-  assert.deepEqual(r.body.allowCredentials.map(c => c.id), esperado);
+  const ids = r.body.allowCredentials.map(c => c.id);
+  for (const id of esperado) assert.ok(ids.includes(id));
+  assert.equal(ids.length, 5);
   assert.ok(esperado.includes(dados.credA));
 });
 
-test('risco residual documentado: duas passkeys mostram duas entradas', async () => {
+test('duas passkeys continuam mostrando o mesmo número de entradas (o teto)', async () => {
   const user = await db.getUserById(dados.userId);
   await biometriaStore.registrarCredencial({
     credentialId: dados.credB, userId: user.id, academyId: dados.acadId, label: 'B', publicKey: dados.spki, alg: -7, signCount: 0,
     userHandle: crypto.randomBytes(32).toString('base64url')
   });
   const r = await optionsPara('com-bio-or@teste.com');
-  assert.equal(r.body.allowCredentials.length, 2);
+  assert.equal(r.body.allowCredentials.length, 5);
+  assert.ok(r.body.allowCredentials.some(c => c.id === dados.credB));
 });
 
 // ERRO
