@@ -342,8 +342,8 @@ async function enviarFinalizarTreino(minutosTreino) {
   const boxManual = document.getElementById('boxDuracaoManual');
   const f = fichasSalvas[fichaAtual] || FICHAS_PADRAO[fichaAtual];
   const concluidosLista = f.exercicios.filter(e => e.concluido);
-  const exerciciosParaEnviar = (concluidosLista.length > 0 ? concluidosLista : f.exercicios)
-    .map(e => ({ nome: e.nome, series: e.series }));
+  // Só o que foi marcado como concluído vale XP; nenhum marcado = lista vazia.
+  const exerciciosParaEnviar = concluidosLista.map(e => ({ nome: e.nome, series: e.series }));
 
   const tituloTreino = `Treino ${fichaAtual} — ${f.grupo}`;
   const mins = Math.max(1, Math.min(300, Math.round(Number(minutosTreino) || 1)));

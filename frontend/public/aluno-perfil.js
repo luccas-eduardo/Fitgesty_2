@@ -20,6 +20,12 @@
     if (el) el.textContent = valor;
   }
 
+  // "Nenhuma informada" é o valor padrão do servidor, não um texto do aluno.
+  function textoAcessibilidade(v) {
+    var t = String(v == null ? '' : v).trim();
+    return t.toLowerCase() === 'nenhuma informada' ? '' : t;
+  }
+
   function aplicarPerfilNaTela(perfil) {
     if (!perfil) return;
     setTxt('perfilPlanoNome', perfil.plan || 'Mensal');
@@ -47,7 +53,9 @@
     if (nomeInp) nomeInp.value = perfil.name || '';
     if (emailInp) emailInp.value = perfil.email || '';
     if (phoneInp) phoneInp.value = perfil.phone || '';
-    if (accessInp) accessInp.value = perfil.accessibilityNeeds || '';
+    if (accessInp) accessInp.value = textoAcessibilidade(perfil.accessibilityNeeds);
+    var consentInp = document.getElementById('perfilAccessConsent');
+    if (consentInp) consentInp.checked = false; // o consentimento é dado a cada gravação
   }
 
   async function carregarPerfil() {
@@ -68,13 +76,21 @@
       var btn = document.getElementById('btnSalvarPerfilAluno');
       var name = (document.getElementById('perfilNome')?.value || '').trim();
       var phone = (document.getElementById('perfilPhone')?.value || '').trim();
-      var accessibilityNeeds = (document.getElementById('perfilAccess')?.value || '').trim();
+      var accessibilityNeeds = textoAcessibilidade(document.getElementById('perfilAccess')?.value);
+      var consentInp = document.getElementById('perfilAccessConsent');
+      var accessibilityConsent = Boolean(consentInp && consentInp.checked);
+      if (accessibilityNeeds && !accessibilityConsent) {
+        global.showToast('Marque a autorização para registrar a acessibilidade, ou deixe o campo em branco.', 'error');
+        if (consentInp) consentInp.focus();
+        return;
+      }
       if (btn) btn.disabled = true;
       try {
         var atualizado = await global.reqAluno('/api/aluno/perfil', 'PUT', {
           name: name,
           phone: phone,
-          accessibilityNeeds: accessibilityNeeds
+          accessibilityNeeds: accessibilityNeeds,
+          accessibilityConsent: accessibilityConsent
         });
         if (global.FG && global.FG.session) {
           global.FG.session.set('fit_user_name', atualizado.name);

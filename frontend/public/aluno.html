@@ -373,7 +373,11 @@
                 </div>
                 <div class="fg-field">
                   <label for="perfilAccess">Necessidades de acessibilidade</label>
-                  <input type="text" id="perfilAccess" class="fg-input" maxlength="200" placeholder="Opcional">
+                  <input type="text" id="perfilAccess" class="fg-input" maxlength="200" placeholder="Opcional" aria-describedby="help-perfilAccess">
+                  <span id="help-perfilAccess" class="fg-field-help">Dado de saúde, opcional: usado só para orientar o treino.</span>
+                  <label for="perfilAccessConsent" class="fg-field-help">
+                    <input type="checkbox" id="perfilAccessConsent"> Autorizo o uso desta informação para adaptar meu treino
+                  </label>
                 </div>
                 <button type="submit" id="btnSalvarPerfilAluno" class="fg-btn fg-btn-primary">Salvar alterações</button>
               </form>

@@ -241,7 +241,7 @@
                 </div>
                 <div class="fg-field">
                   <label for="memPassword">Senha de acesso ao app</label>
-                  <input type="text" id="memPassword" class="fg-input" minlength="4" required placeholder="Mín. 4 caracteres">
+                  <input type="text" id="memPassword" class="fg-input" minlength="6" required placeholder="Mín. 6 caracteres">
                 </div>
                 <div class="fg-field">
                   <label for="memPhone">Telefone / WhatsApp</label>
@@ -267,7 +267,11 @@
                 </div>
                 <div class="fg-field">
                   <label for="memAccess">Acessibilidade (opcional)</label>
-                  <input type="text" id="memAccess" class="fg-input" placeholder="Ex.: cadeira de rodas">
+                  <input type="text" id="memAccess" class="fg-input" maxlength="200" placeholder="Ex.: cadeira de rodas" aria-describedby="help-memAccess">
+                  <span id="help-memAccess" class="fg-field-help">Dado de saúde, opcional: usado só para orientar o treino.</span>
+                  <label for="memAccessConsent" class="fg-field-help">
+                    <input type="checkbox" id="memAccessConsent"> Autorizo o uso desta informação para adaptar meu treino
+                  </label>
                 </div>
               </div>
               <button type="submit" class="fg-btn fg-btn-primary">Salvar aluno</button>

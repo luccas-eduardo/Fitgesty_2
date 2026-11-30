@@ -205,8 +205,27 @@ document.getElementById('formMember')?.addEventListener('submit', async (e) => {
     planEndDate: vencimentoVal,
     vencimento: vencimentoVal,
     status: document.getElementById('memStatus').value,
-    accessibilityNeeds: document.getElementById('memAccess').value.trim()
+    accessibilityNeeds: document.getElementById('memAccess').value.trim(),
+    accessibilityConsent: document.getElementById('memAccessConsent').checked
   };
+
+  const campoAcess = document.getElementById('memAccess');
+  let erroAcess = document.getElementById('err-memAccess');
+  if (!erroAcess) {
+    erroAcess = document.createElement('span');
+    erroAcess.id = 'err-memAccess';
+    erroAcess.className = 'fg-field-error';
+    erroAcess.setAttribute('aria-live', 'polite');
+    campoAcess.parentNode.appendChild(erroAcess);
+  }
+  erroAcess.textContent = '';
+  campoAcess.removeAttribute('aria-invalid');
+  if (payload.accessibilityNeeds && !payload.accessibilityConsent) {
+    erroAcess.textContent = 'Marque a autorização para registrar a acessibilidade, ou deixe o campo em branco.';
+    campoAcess.setAttribute('aria-invalid', 'true');
+    campoAcess.focus();
+    return;
+  }
 
   try {
     const criado = await reqAdmin('/api/members', 'POST', payload);

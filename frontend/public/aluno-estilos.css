@@ -238,3 +238,4 @@
     .fg-hist-badges { display: flex; gap: 0.4rem; }
     .fg-hist-foco { margin: 0 0 0.4rem; font-size: 0.94rem; color: var(--fg-text); }
     .fg-hist-ex-list { margin: 0; padding-left: 1.15rem; font-size: 0.82rem; color: var(--fg-text-sec); }
+    .fg-field-help { font-size: 0.74rem; color: var(--fg-text-muted); margin-top: 0.15rem; }

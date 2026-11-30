@@ -438,6 +438,15 @@
       pararDescanso();
     });
 
+    // Voltar à aba (ou restaurar do cache de navegação) religa o que estava rodando.
+    global.addEventListener('pageshow', function () {
+      iniciarTickCron(); // lê o sessionStorage e só liga o tick se o treino estiver rodando
+      if (restAtivo && !restPausado) {
+        pararDescanso(); // nunca duplica o intervalo
+        restTimerId = setInterval(tickDescanso, 1000);
+      }
+    });
+
     iniciarTickCron();
   }
 

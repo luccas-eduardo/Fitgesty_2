@@ -8,6 +8,11 @@
   var prevFocus = null;
   var alunoAtualId = null;
   var drawerCriado = false;
+  var alunoOriginal = { phone: '', accessibilityNeeds: '' };
+
+  var TXT_FINALIDADE = 'Dado de saúde, opcional: usado só para orientar o treino.';
+  var TXT_CONSENTIMENTO = 'Autorizo o uso desta informação para adaptar meu treino';
+  var EMAIL_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@]{2,}$/;
 
   var CAMPOS = [
     { id: 'edAlunoNome', err: 'err-edAlunoNome' },
@@ -17,6 +22,7 @@
     { id: 'edAlunoVenc', err: 'err-edAlunoVenc' },
     { id: 'edAlunoStatus', err: 'err-edAlunoStatus' },
     { id: 'edAlunoAcess', err: 'err-edAlunoAcess' },
+    { id: 'edAlunoAcessConsent', err: 'err-edAlunoAcessConsent' },
     { id: 'edAlunoSenha', err: 'err-edAlunoSenha' }
   ];
 
@@ -48,6 +54,7 @@
 
   function mapearCampoDoErro(msg) {
     var m = String(msg || '').toLowerCase();
+    if (m.includes('acessibilidade')) return 'edAlunoAcessConsent';
     if (m.includes('e-mail') || m.includes('email')) return 'edAlunoEmail';
     if (m.includes('telefone') || m.includes('whatsapp')) return 'edAlunoFone';
     if (m.includes('plano')) return 'edAlunoPlano';
@@ -90,6 +97,75 @@
 
     form.appendChild(wrap);
     return ctrl;
+  }
+
+  // "Nenhuma informada" é o padrão do servidor, não um texto digitado.
+  function textoAcessibilidade(v) {
+    var t = String(v == null ? '' : v).trim();
+    return t.toLowerCase() === 'nenhuma informada' ? '' : t;
+  }
+
+  /*
+    Monta o corpo do PUT a partir dos valores do formulário e do aluno carregado.
+    Retorna { body } ou { erro: { campo, msg } }.
+    - telefone é opcional no cadastro: só é validado/enviado se estiver preenchido;
+    - acessibilidade (dado de saúde) só é enviada se mudou, e texto novo exige o consentimento.
+  */
+  function montarPayload(v, orig) {
+    var antes = orig || {};
+    var nome = String(v.nome || '').trim();
+    var email = String(v.email || '').trim();
+    var phone = String(v.phone || '').trim();
+    var acess = textoAcessibilidade(v.accessibilityNeeds);
+    var acessAntes = textoAcessibilidade(antes.accessibilityNeeds);
+    var password = String(v.password || '').trim();
+
+    if (nome.length < 2) return { erro: { campo: 'edAlunoNome', msg: 'Informe o nome completo (mínimo 2 caracteres).' } };
+    if (!email || !EMAIL_RE.test(email)) return { erro: { campo: 'edAlunoEmail', msg: 'Informe um e-mail válido.' } };
+    if (phone) {
+      var digits = phone.replace(/\D/g, '');
+      if (digits.length < 10 || digits.length > 11) {
+        return { erro: { campo: 'edAlunoFone', msg: 'Informe um telefone/WhatsApp válido com DDD (10 ou 11 dígitos).' } };
+      }
+    } else if (String(antes.phone || '').trim()) {
+      return { erro: { campo: 'edAlunoFone', msg: 'O telefone já cadastrado não pode ficar em branco. Informe um telefone/WhatsApp válido com DDD (10 ou 11 dígitos).' } };
+    }
+    if (password && password.length < 6) {
+      return { erro: { campo: 'edAlunoSenha', msg: 'A nova senha deve ter no mínimo 6 caracteres.' } };
+    }
+    var mudouAcess = acess !== acessAntes;
+    if (acess && mudouAcess && v.accessibilityConsent !== true) {
+      return { erro: { campo: 'edAlunoAcessConsent', msg: 'Marque a autorização para registrar a acessibilidade, ou deixe o campo em branco.' } };
+    }
+
+    var body = { name: nome, email: email, plan: v.plan, planEndDate: v.planEndDate || null, status: v.status };
+    if (phone) body.phone = phone;
+    if (mudouAcess) {
+      body.accessibilityNeeds = acess;
+      if (acess) body.accessibilityConsent = true;
+    }
+    if (password) body.password = password;
+    return { body: body };
+  }
+
+  function adicionarConsentimento(form) {
+    var wrap = criarEl('div', 'fg-field');
+    var lbl = criarEl('label', 'fg-field-help');
+    lbl.setAttribute('for', 'edAlunoAcessConsent');
+    var chk = criarEl('input');
+    chk.type = 'checkbox';
+    chk.id = 'edAlunoAcessConsent';
+    chk.setAttribute('aria-describedby', 'err-edAlunoAcessConsent');
+    lbl.appendChild(chk);
+    lbl.appendChild(document.createTextNode(' ' + TXT_CONSENTIMENTO));
+    wrap.appendChild(lbl);
+    var errEl = criarEl('span', 'fg-field-error');
+    errEl.id = 'err-edAlunoAcessConsent';
+    errEl.setAttribute('role', 'alert');
+    errEl.setAttribute('aria-live', 'polite');
+    wrap.appendChild(errEl);
+    form.appendChild(wrap);
+    return chk;
   }
 
   function garantirDrawer() {
@@ -144,7 +220,8 @@
       o.value = st;
       selStatus.appendChild(o);
     });
-    adicionarCampo(form, { id: 'edAlunoAcess', label: 'Necessidades de acessibilidade', maxLen: 200 });
+    adicionarCampo(form, { id: 'edAlunoAcess', label: 'Necessidades de acessibilidade', maxLen: 200, help: TXT_FINALIDADE });
+    adicionarConsentimento(form);
     adicionarCampo(form, {
       id: 'edAlunoSenha',
       label: 'Nova senha (opcional)',
@@ -176,39 +253,26 @@
       if (!alunoAtualId) return;
       limparErros();
 
-      var nome = document.getElementById('edAlunoNome').value.trim();
-      var email = document.getElementById('edAlunoEmail').value.trim();
-      var phone = document.getElementById('edAlunoFone').value.trim();
-      var plan = document.getElementById('edAlunoPlano').value;
-      var planEndDate = document.getElementById('edAlunoVenc').value || null;
-      var status = document.getElementById('edAlunoStatus').value;
-      var accessibilityNeeds = document.getElementById('edAlunoAcess').value.trim();
-      var password = document.getElementById('edAlunoSenha').value;
-
-      if (nome.length < 2) {
-        definirErroCampo('edAlunoNome', 'Informe o nome completo (mínimo 2 caracteres).');
-        return;
-      }
-      if (!email || !/^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@]{2,}$/.test(email)) {
-        definirErroCampo('edAlunoEmail', 'Informe um e-mail válido.');
-        return;
-      }
-      var digits = phone.replace(/\D/g, '');
-      if (digits.length < 10 || digits.length > 11) {
-        definirErroCampo('edAlunoFone', 'Informe um telefone/WhatsApp válido com DDD (10 ou 11 dígitos).');
-        return;
-      }
-      if (password && password.trim().length < 6) {
-        definirErroCampo('edAlunoSenha', 'A nova senha deve ter no mínimo 6 caracteres.');
+      var resultado = montarPayload({
+        nome: document.getElementById('edAlunoNome').value,
+        email: document.getElementById('edAlunoEmail').value,
+        phone: document.getElementById('edAlunoFone').value,
+        plan: document.getElementById('edAlunoPlano').value,
+        planEndDate: document.getElementById('edAlunoVenc').value,
+        status: document.getElementById('edAlunoStatus').value,
+        accessibilityNeeds: document.getElementById('edAlunoAcess').value,
+        accessibilityConsent: document.getElementById('edAlunoAcessConsent').checked,
+        password: document.getElementById('edAlunoSenha').value
+      }, alunoOriginal);
+      if (resultado.erro) {
+        definirErroCampo(resultado.erro.campo, resultado.erro.msg);
         return;
       }
 
       btnSalvar.disabled = true;
       btnSalvar.textContent = 'Salvando...';
       try {
-        var body = { name: nome, email: email, phone: phone, plan: plan, planEndDate: planEndDate, status: status, accessibilityNeeds: accessibilityNeeds };
-        if (password && password.trim()) body.password = password.trim();
-        await global.reqAdmin('/api/members/' + encodeURIComponent(alunoAtualId), 'PUT', body);
+        await global.reqAdmin('/api/members/' + encodeURIComponent(alunoAtualId), 'PUT', resultado.body);
         if (typeof global.showToast === 'function') global.showToast('Aluno atualizado com sucesso.');
         fecharDrawer();
         if (typeof global.carregarTudo === 'function') await global.carregarTudo();
@@ -277,7 +341,9 @@
     document.getElementById('edAlunoFone').value = aluno.phone || '';
     document.getElementById('edAlunoVenc').value = aluno.planEndDate ? String(aluno.planEndDate).slice(0, 10) : '';
     document.getElementById('edAlunoStatus').value = aluno.status || 'Ativo';
-    document.getElementById('edAlunoAcess').value = aluno.accessibilityNeeds || '';
+    document.getElementById('edAlunoAcess').value = textoAcessibilidade(aluno.accessibilityNeeds);
+    document.getElementById('edAlunoAcessConsent').checked = false;
+    alunoOriginal = { phone: aluno.phone || '', accessibilityNeeds: aluno.accessibilityNeeds || '' };
     document.getElementById('edAlunoSenha').value = '';
 
     document.getElementById('drawerEditarAlunoBackdrop').hidden = false;
@@ -288,5 +354,5 @@
   }
 
   (typeof FGAcoes !== 'undefined') && FGAcoes.registrar({ abrirEditarAluno: (el) => abrirEditarAluno(el.dataset.arg, el) });
-  global.FGAdminEditarAluno = { abrir: abrirEditarAluno, fechar: fecharDrawer };
+  global.FGAdminEditarAluno = { abrir: abrirEditarAluno, fechar: fecharDrawer, montarPayload: montarPayload };
 })(window);
