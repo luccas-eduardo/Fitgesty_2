@@ -1,0 +1,23 @@
+/* FitGesty — estilos da tela superadmin (extraídos do HTML na Onda 9 para a CSP). */
+    .fg-svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .fg-svg-sm { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .fg-sa-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.9rem; margin-bottom: 1.1rem; }
+    .fg-sa-01 { padding:0.42rem;font-size:0.73rem; }
+    .fg-sa-02 { width:100%;color:var(--fg-text-sec);font-size:0.8rem; }
+    .fg-sa-03 { display:flex;align-items:center;gap:0.75rem; }
+    .fg-sa-04 { border-left:none; }
+    .fg-sa-05 { line-height:1.2; }
+    .fg-sa-06 { font-size:0.82rem;font-weight:700; }
+    .fg-sa-07 { font-size:0.72rem;color:var(--fg-text-muted); }
+    .fg-sa-08 { grid-template-columns:repeat(4,1fr); }
+    .fg-sa-09 { margin-bottom:1.35rem; }
+    .fg-sa-10 { grid-template-columns:repeat(5,1fr); }
+    .fg-sa-11 { width:240px; }
+    .fg-sa-12 { grid-template-columns:repeat(3,1fr); }
+    .fg-sa-13 { color:var(--fg-danger); }
+    .fg-sa-14 { display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end;padding-top:1rem;border-top:1px solid var(--fg-border); }
+    .fg-sa-15 { flex:2;min-width:200px; }
+    .fg-sa-16 { flex:1;min-width:140px; }
+    .fg-sa-17 { display:flex;align-items:center;gap:0.5rem; }
+    .fg-sa-18 { width:auto; }
+    #saFiltroPlano, #saFiltroStatus { width: auto; min-width: 190px; }
