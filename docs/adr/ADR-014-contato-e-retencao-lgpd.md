@@ -10,9 +10,11 @@ tags: ["lgpd", "privacidade", "leads", "retencao"]
 
 # ADR-014: Contato de Privacidade, Status "Aguardando retorno" e Retenção de 12 Meses
 
+> A parte de contato (e-mail na landing) foi substituída pelo ADR-017.
+
 ## Decisão (Y-Statement)
 
-No contexto de captação de leads na LP e nos dois chats (donos de academia e alunos), que coletam nome, WhatsApp, e-mail e cidade, enfrentando a exigência da LGPD de oferecer ao titular um canal de contato e de guardar o dado só pelo tempo necessário, decidimos por publicar o e-mail [e-mail removido] como contato de privacidade (em texto, sem link `mailto:`), criar o status `aguardando_retorno` ("Aguardando retorno") para o lead que não virou cliente e guardar esses leads por até 12 meses antes de excluí-los, para alcançar um canal claro e um prazo declarado sem criar contato automático, aceitando que, nesta versão, a exclusão a pedido e a limpeza dos 12 meses são manuais.
+No contexto de captação de leads na LP e nos dois chats (donos de academia e alunos), que coletam nome, WhatsApp, e-mail e cidade, enfrentando a exigência da LGPD de oferecer ao titular um canal de contato e de guardar o dado só pelo tempo necessário, decidimos por publicar o e-mail pessoal do fundador como contato de privacidade (em texto, sem link `mailto:`), criar o status `aguardando_retorno` ("Aguardando retorno") para o lead que não virou cliente e guardar esses leads por até 12 meses antes de excluí-los, para alcançar um canal claro e um prazo declarado sem criar contato automático, aceitando que, nesta versão, a exclusão a pedido e a limpeza dos 12 meses são manuais.
 
 ## Contexto
 
