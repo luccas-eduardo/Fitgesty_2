@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacidade e seus dados — FitGesty</title>
+  <meta name="description" content="Peça para saber quais dados a FitGesty tem sobre você, corrigi-los ou excluí-los.">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="design-tokens.css">
+  <link rel="stylesheet" href="landing.css">
+</head>
+<body class="light-theme lp-surface">
+
+  <header class="lp-header">
+    <div class="lp-container lp-header-inner">
+      <a href="/" class="lp-brand lp-focus-ring" aria-label="FitGesty, voltar ao início">
+        <span class="lp-brand-mark" aria-hidden="true">
+          <img src="assets/icon-128.png" alt="" width="28" height="28">
+        </span>
+        <span class="lp-brand-wordmark">Fit<span>Gesty</span></span>
+      </a>
+      <a href="/" class="lp-nav-link lp-focus-ring">Voltar ao site</a>
+    </div>
+  </header>
+
+  <main id="conteudo-principal">
+    <section class="lp-section lp-privacidade-pagina" aria-labelledby="privacidade-titulo">
+      <div class="lp-container lp-privacidade">
+        <h1 class="lp-h2" id="privacidade-titulo">Privacidade e seus dados</h1>
+        <p class="lp-section-lead">
+          A LGPD garante a você o controle sobre os seus dados pessoais. Pelo formulário abaixo, você pode:
+        </p>
+        <ul class="lp-privacidade-direitos">
+          <li><strong>Saber</strong> quais dados nós temos sobre você.</li>
+          <li><strong>Corrigir</strong> dados incorretos ou desatualizados.</li>
+          <li><strong>Excluir</strong> os seus dados.</li>
+        </ul>
+        <p class="lp-section-lead">
+          Respondemos pelo contato que você informar, dentro do prazo legal. Quem não vira cliente tem os dados guardados por até 12 meses; depois, nós os excluímos.
+        </p>
+
+        <form id="formPrivacidade" class="lp-privacidade-form" novalidate>
+          <label class="lp-privacidade-campo" for="privNome">
+            <span>Nome</span>
+            <input id="privNome" name="nome" type="text" required maxlength="120" autocomplete="name">
+          </label>
+          <label class="lp-privacidade-campo" for="privContato">
+            <span>WhatsApp com DDD ou e-mail usado no cadastro</span>
+            <input id="privContato" name="contato" type="text" required maxlength="160" autocomplete="off">
+          </label>
+          <fieldset class="lp-privacidade-opcoes">
+            <legend>O que você quer?</legend>
+            <label><input type="radio" name="tipo" value="acesso" checked> Saber quais dados vocês têm sobre mim</label>
+            <label><input type="radio" name="tipo" value="correcao"> Corrigir meus dados</label>
+            <label><input type="radio" name="tipo" value="exclusao"> Excluir meus dados</label>
+          </fieldset>
+          <label class="lp-privacidade-campo" for="privObs">
+            <span>Mensagem (opcional, até 500 caracteres)</span>
+            <textarea id="privObs" name="observacao" maxlength="500" rows="4"></textarea>
+          </label>
+          <button type="submit" id="privEnviar" class="lp-btn lp-btn-primary lp-focus-ring">Enviar pedido</button>
+          <p id="privErro" class="lp-privacidade-erro" role="alert"></p>
+        </form>
+
+        <div id="privResultado" class="lp-privacidade-resultado" tabindex="-1" aria-live="polite" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="privacidade.js" defer></script>
+</body>
+</html>

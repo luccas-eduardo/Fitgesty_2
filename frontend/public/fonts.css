@@ -1,0 +1,46 @@
+/* ==========================================================================
+   fonts.css — fontes self-hosted do tema LP (ADR-012)
+   Sem CDN: zero requisição a terceiros (LGPD) e zero dependência externa.
+   Arquivos: frontend/public/assets/fonts/ (subset latin, fonte variável, woff2).
+   Licença: SIL OFL 1.1 — textos em assets/fonts/OFL-*.txt.
+   Origem: fonts.gstatic.com (arquivos oficiais do Google Fonts de cada família;
+   projetos de origem: tokotype/PlusJakartaSans, rsms/inter, JetBrains/JetBrainsMono).
+   Os nomes de família abaixo coincidem com os já usados pelo design-tokens.css
+   (Inter e JetBrains Mono), logo as telas atuais também passam a usar o arquivo local.
+   Os tokens de fonte (--fg-font-*) ficam em design-tokens.css.
+   Uso: <link rel="stylesheet" href="fonts.css"> ANTES de design-tokens.css, e
+   <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/plus-jakarta-sans-latin-wght.woff2">
+   somente para a fonte de display (acima da dobra).
+   ========================================================================== */
+
+/* Plus Jakarta Sans — display / headings (pesos usados: 600, 700, 800) */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url('assets/fonts/plus-jakarta-sans-latin-wght.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Inter — corpo (pesos usados: 400, 500, 600) */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('assets/fonts/inter-latin-wght.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* JetBrains Mono — métricas e timers (pesos usados: 400, 500); usar tabular-nums */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('assets/fonts/jetbrains-mono-latin-wght.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+

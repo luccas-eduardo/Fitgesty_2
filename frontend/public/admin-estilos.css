@@ -1,0 +1,124 @@
+/* FitGesty — estilos da tela admin (extraídos do HTML na Onda 9 para a CSP). */
+
+    /* Dropdown de busca rápida da barra superior */
+    .fg-search-bar {
+      position: relative;
+    }
+    .fg-search-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      min-width: 280px;
+      background: var(--fg-surface);
+      border: 1px solid var(--fg-border);
+      border-radius: 12px;
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.14);
+      z-index: 300;
+      overflow: hidden;
+      display: none;
+    }
+    .fg-search-dropdown.open {
+      display: block;
+    }
+    .fg-search-item {
+      width: 100%;
+      padding: 0.7rem 0.9rem;
+      border: none;
+      border-bottom: 1px solid var(--fg-border);
+      background: transparent;
+      color: var(--fg-text);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      font-family: inherit;
+      font-size: 0.83rem;
+    }
+    .fg-search-item:last-child {
+      border-bottom: none;
+    }
+    .fg-search-item:hover,
+    .fg-search-item.active {
+      background: var(--fg-primary-soft);
+      color: var(--fg-primary);
+    }
+    .fg-svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .fg-svg-sm { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .fg-step-card { background: var(--fg-surface); border: 1px solid var(--fg-border); border-radius: var(--fg-radius); padding: 1.35rem; display: flex; flex-direction: column; justify-content: space-between; }
+    .fg-step-item { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.65rem 0; border-bottom: 1px solid var(--fg-border); }
+    .fg-step-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .fg-step-num { font-size: 0.72rem; font-weight: 700; color: var(--fg-primary); background: var(--fg-primary-soft); border-radius: 6px; padding: 3px 7px; flex-shrink: 0; }
+
+    /* Utilitários do painel do dono */
+    .fg-ad-01 { padding:0.42rem;font-size:0.73rem; }
+    .fg-ad-02 { width:100%;color:var(--fg-text-sec);font-size:0.8rem; }
+    .fg-ad-03 { display:flex;align-items:center;gap:0.75rem; }
+    .fg-ad-04 { color:var(--fg-text-muted); }
+    .fg-ad-05 { line-height:1.2; }
+    .fg-ad-06 { font-size:0.82rem;font-weight:700; }
+    .fg-ad-07 { font-size:0.72rem;color:var(--fg-text-muted); }
+    .fg-ad-08 { display:none;margin-bottom:1.25rem;padding:0.8rem 1.15rem;border-radius:10px;background:var(--fg-primary-soft);border:1px solid var(--fg-primary-border);color:var(--fg-primary);font-size:0.83rem;font-weight:500; }
+    .fg-ad-09 { grid-template-columns:repeat(3,1fr); }
+    .fg-ad-10 { margin-bottom:1.35rem; }
+    .fg-ad-11 { grid-template-columns:repeat(4,1fr); }
+    .fg-ad-12 { display:flex;gap:0.65rem;flex-wrap:wrap; }
+    .fg-ad-13 { width:240px; }
+    .fg-ad-14 { width:160px; }
+    .fg-ad-15 { color:var(--fg-danger); }
+    .fg-ad-16 { color:var(--fg-warning); }
+    .fg-ad-17 { color:var(--fg-success); }
+    .fg-ad-18 { width:200px; }
+    .fg-ad-19 { margin-bottom:1rem; }
+    .fg-ad-20 { margin-bottom:6px; }
+    .fg-ad-21 { display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end;padding-top:1rem;border-top:1px solid var(--fg-border); }
+    .fg-ad-22 { flex:2;min-width:190px; }
+    .fg-ad-23 { flex:1;min-width:130px; }
+    .fg-ad-24 { display:flex;align-items:center;gap:0.5rem; }
+    .fg-ad-25 { width:auto; }
+    .fg-ad-26 { display:flex;justify-content:space-between;align-items:center;margin-top:0.9rem;padding-top:0.75rem;border-top:1px solid var(--fg-border);font-size:0.75rem;color:var(--fg-text-muted); }
+    .fg-ad-27 { display:flex;align-items:center;gap:5px; }
+    .fg-ad-28 { width:14px;height:10px;border-radius:3px;background:var(--fg-surface-muted);display:inline-block; }
+    .fg-ad-29 { width:14px;height:10px;border-radius:3px;background:var(--fg-primary-soft);display:inline-block; }
+    .fg-ad-30 { width:14px;height:10px;border-radius:3px;background:var(--fg-primary-border);display:inline-block; }
+    .fg-ad-31 { width:14px;height:10px;border-radius:3px;background:var(--fg-primary);display:inline-block; }
+    .fg-ad-32 { display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem; }
+    .fg-ad-33 { padding:0.85rem;border-radius:10px;background:var(--fg-surface-muted); }
+    .fg-ad-34 { font-size:0.74rem;color:var(--fg-text-sec); }
+    .fg-ad-35 { font-size:1.1rem;font-weight:700;margin-top:4px; }
+    .fg-ad-36 { font-size:1.1rem;font-weight:700;margin-top:4px;color:var(--fg-danger); }
+    .fg-ad-37 { font-size:1.1rem;font-weight:700;margin-top:4px;color:var(--fg-success); }
+    .fg-ad-38 { font-size:1.2rem;font-weight:700;margin-top:4px; }
+    .fg-ad-39 { display:flex;gap:1rem;font-size:0.78rem;color:var(--fg-text-sec); }
+    .fg-ad-40 { display:inline-flex;align-items:center;gap:6px; }
+    .fg-ad-41 { width:10px;height:10px;border-radius:3px;background:var(--fg-primary);display:inline-block; }
+    .fg-ad-42 { width:10px;height:10px;border-radius:3px;background:var(--fg-border-strong);display:inline-block; }
+    .fg-ad-43 { width:100%;height:auto;max-height:240px;display:block;overflow:visible; }
+    .fg-ad-44 { grid-template-columns:2fr 1fr; }
+    .fg-ad-45 { margin-bottom:4px; }
+    .fg-ad-46 { margin-bottom:0.85rem; }
+    .fg-ad-47 { font-size:0.82rem;font-weight:500; }
+
+    /* Heatmap semanal (movido de fitgesty-ui.css na Onda 10) */
+    .fg-heatmap { display: grid; grid-template-columns: 44px repeat(9, 1fr); gap: 6px; align-items: center; }
+    .fg-hm-head { text-align: center; font-size: 0.74rem; font-weight: 600; color: var(--fg-text-muted); }
+    .fg-hm-day { font-size: 0.76rem; font-weight: 600; color: var(--fg-text-sec); }
+    .fg-hm-cell { height: 24px; border-radius: 6px; background: var(--fg-surface-muted); transition: transform 0.12s ease; }
+    .fg-hm-cell:hover { transform: scale(1.06); }
+    .fg-hm-cell.lvl-1 { background: var(--fg-primary-soft); }
+    .fg-hm-cell.lvl-2 { background: var(--fg-primary-border); }
+    .fg-hm-cell.lvl-3 { background: var(--fg-primary); }
+    .fg-hm-cell.lvl-peak { background: var(--fg-primary-hover); }
+
+    @media (max-width: 767px) {
+      .fg-ad-09, .fg-ad-11, .fg-ad-32, .fg-ad-44 { grid-template-columns: 1fr; }
+    }
+
+    /* Onda 12: selo de plano na sidebar e erros de campo no painel de edição */
+    .fg-admin-plan-pill { margin-top: 0.35rem; }
+    .fg-field-help { font-size: 0.74rem; color: var(--fg-text-muted); margin-top: 0.15rem; }
+    .fg-field-error { font-size: 0.76rem; font-weight: 600; color: var(--fg-danger); min-height: 1rem; }
+    .fg-input[aria-invalid="true"], .fg-select[aria-invalid="true"] { border-color: var(--fg-danger); }
+    .fg-ed-form { display: flex; flex-direction: column; gap: 0.85rem; }

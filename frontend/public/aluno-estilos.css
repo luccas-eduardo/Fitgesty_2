@@ -1,0 +1,241 @@
+/* FitGesty — estilos da tela aluno (extraídos do HTML na Onda 9 para a CSP). */
+    .fg-svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .fg-svg-sm { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .fg-xp-bar-wrap {
+      width: 100%;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--fg-surface-muted);
+      overflow: hidden;
+      margin-top: 0.65rem;
+    }
+    .fg-xp-bar-fill {
+      height: 100%;
+      background: var(--fg-primary);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+    .fg-ficha-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: var(--fg-surface-muted);
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 1rem;
+    }
+    .fg-ficha-tab {
+      border: none;
+      background: transparent;
+      padding: 0.55rem 0.5rem;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--fg-text-sec);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .fg-ficha-tab.active {
+      background: var(--fg-surface);
+      color: var(--fg-primary);
+      box-shadow: var(--fg-shadow-sm);
+    }
+    .fg-ex-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+    .fg-ex-bubble {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.8rem 1rem;
+      border-radius: 12px;
+      border: 1px solid var(--fg-border);
+      background: var(--fg-surface);
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .fg-ex-bubble:hover {
+      border-color: var(--fg-primary-border);
+      background: var(--fg-primary-soft);
+    }
+    .fg-ex-bubble.done {
+      background: var(--fg-success-soft);
+      border-color: rgba(22, 163, 74, 0.35);
+    }
+    .fg-ex-check {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 2px solid var(--fg-border-strong);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: transparent;
+      background: var(--fg-surface);
+      transition: all 0.15s ease;
+    }
+    .fg-ex-bubble.done .fg-ex-check {
+      background: var(--fg-success);
+      border-color: var(--fg-success);
+      color: var(--fg-on-primary);
+    }
+    .fg-ex-bubble.done .fg-ex-name {
+      text-decoration: line-through;
+      color: var(--fg-text-sec);
+    }
+    .fg-ex-edit-row {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr auto;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    /* Onda 10: KPI clicável (B6/B7) */
+    .fg-kpi-btn {
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .fg-kpi-btn:hover {
+      border-color: var(--fg-primary-border);
+      background: var(--fg-primary-soft);
+    }
+
+    /* B5: Grade de frequência 5x7 */
+    .fg-freq-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 0.4rem;
+      margin-bottom: 0.4rem;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--fg-text-muted);
+    }
+    .fg-freq-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 0.4rem;
+      margin-bottom: 0.75rem;
+    }
+    .fg-freq-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      border: 1px solid var(--fg-border-strong);
+      background: var(--fg-surface-muted);
+      display: grid;
+      place-items: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--fg-on-primary);
+    }
+    .fg-freq-cell.done {
+      background: var(--fg-primary);
+      border-color: var(--fg-primary);
+    }
+    .fg-freq-cell.today {
+      box-shadow: 0 0 0 2px var(--fg-bg), 0 0 0 4px var(--fg-focus-ring);
+    }
+    .fg-freq-cell.future {
+      opacity: 0.45;
+    }
+
+    /* B7: Cronômetro e timer de descanso */
+    .fg-cron-box {
+      border: 1px solid var(--fg-border);
+      background: var(--fg-surface-muted);
+      border-radius: 12px;
+      padding: 0.85rem;
+      margin-bottom: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .fg-timers {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+    }
+    .fg-timers > .fg-cron-box { margin-bottom: 0; }
+    .fg-cron-titulo {
+      margin: 0;
+      font-family: var(--fg-font-display);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--fg-text);
+    }
+    .fg-cron-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .fg-cron-display {
+      font-family: var(--fg-font-mono);
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--fg-text);
+    }
+    .fg-rest-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .fg-rest-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--fg-text-sec);
+    }
+    .fg-rest-aviso {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--fg-success);
+    }
+
+    /* B4: Linhas de resumo do plano no perfil */
+    .fg-plano-lista { display: grid; gap: 0.55rem; margin-bottom: 0.85rem; }
+    .fg-plano-linha { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--fg-border); padding-bottom: 0.45rem; }
+    .fg-plano-label { font-size: 0.84rem; color: var(--fg-text-sec); }
+
+    .fg-sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* B6: Itens do histórico no painel lateral (.fg-drawer compartilhado em fg-utilitarios.css) */
+    .fg-hist-item {
+      border: 1px solid var(--fg-border);
+      border-radius: 12px;
+      padding: 0.85rem;
+      background: var(--fg-surface-muted);
+      margin-bottom: 0.7rem;
+    }
+    .fg-hist-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.35rem;
+    }
+    .fg-hist-date { font-size: 0.78rem; color: var(--fg-text-sec); font-weight: 600; }
+    .fg-hist-badges { display: flex; gap: 0.4rem; }
+    .fg-hist-foco { margin: 0 0 0.4rem; font-size: 0.94rem; color: var(--fg-text); }
+    .fg-hist-ex-list { margin: 0; padding-left: 1.15rem; font-size: 0.82rem; color: var(--fg-text-sec); }
+    .fg-field-help { font-size: 0.74rem; color: var(--fg-text-muted); margin-top: 0.15rem; }

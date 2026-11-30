@@ -3,10 +3,10 @@
    - Balões individuais por exercício (+100 XP por exercício concluído)
    - 10.000 XP para subir de nível
    - Finalizar treino salva no Supabase (/api/aluno/treinos), atualiza métricas e dá baixa silenciosa
-   - Biometria integrada com GET /api/biometric/challenge + POST /api/biometric/register
    ========================================================================== */
 
-const alunoRole = localStorage.getItem('fit_role');
+// Sessão isolada por aba (sessionStorage, ver session.js). O auth-guard revalida no servidor antes de revelar a página.
+const alunoRole = FG.session.role();
 if (alunoRole !== 'aluno') {
   window.location.href = '/login.html';
 }
@@ -22,28 +22,29 @@ function showToast(message, type = 'success') {
   if (!container) {
     container = document.createElement('div');
     container.id = 'toast-container';
-    container.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:10px;max-width:380px;';
+    container.className = 'fg-toast-container';
     document.body.appendChild(container);
   }
   const toast = document.createElement('div');
   const isError = type === 'error';
   toast.setAttribute('role', 'alert');
-  toast.style.cssText = `padding:12px 16px;border-radius:10px;font-size:0.84rem;font-weight:600;color:#fff;background:${isError ? '#dc2626' : '#16a34a'};box-shadow:0 10px 25px rgba(15,23,42,0.18);`;
+  toast.className = `fg-toast ${isError ? 'fg-toast-error' : 'fg-toast-success'}`;
   toast.textContent = message;
   container.appendChild(toast);
   setTimeout(() => toast.remove(), 4200);
 }
 
 async function reqAluno(url, method = 'GET', body = null) {
-  const token = localStorage.getItem('fit_token');
-  const headers = { 'Content-Type': 'application/json' };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-
-  const res = await fetch(url, {
+  // FG.apiFetch injeta o Bearer da aba (sessionStorage).
+  const res = await FG.apiFetch(url, {
     method,
-    headers,
+    headers: { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : null
   });
+  if (res.status === 401) {
+    FG.logout('/login.html');
+    throw new Error('Sessão expirada.');
+  }
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
@@ -102,7 +103,7 @@ const FICHAS_PADRAO = {
   }
 };
 
-let alunoUserId = localStorage.getItem('fit_user_id') || 'default';
+let alunoUserId = FG.session.get('fit_user_id') || 'default';
 let fichaAtual = 'A';
 let fichasSalvas = JSON.parse(JSON.stringify(FICHAS_PADRAO));
 let emEdicaoFicha = false;
@@ -116,12 +117,33 @@ function chaveStorageXpLocal() {
   return `fitgesty_xp_exercicios_${alunoUserId}`;
 }
 
+let xpExerciciosSessao = 0;
+
+function limparChavesLegadasAluno() {
+  try {
+    [
+      chaveStorageFichas(),
+      `${chaveStorageFichas()}_ativa`,
+      chaveStorageXpLocal()
+    ].forEach((k) => {
+      try { localStorage.removeItem(k); } catch (_) {}
+    });
+  } catch (_) {}
+}
+
 function getXpExerciciosLocal() {
-  return Math.max(0, Number(localStorage.getItem(chaveStorageXpLocal()) || 0));
+  try {
+    const ss = window.sessionStorage ? window.sessionStorage.getItem(chaveStorageXpLocal()) : null;
+    if (ss !== null) xpExerciciosSessao = Math.max(0, Number(ss) || 0);
+  } catch (_) {}
+  return xpExerciciosSessao;
 }
 
 function setXpExerciciosLocal(val) {
-  localStorage.setItem(chaveStorageXpLocal(), String(Math.max(0, Number(val) || 0)));
+  xpExerciciosSessao = Math.max(0, Number(val) || 0);
+  try {
+    if (window.sessionStorage) window.sessionStorage.setItem(chaveStorageXpLocal(), String(xpExerciciosSessao));
+  } catch (_) {}
   atualizarBarraXpENivel();
 }
 
@@ -148,8 +170,10 @@ function atualizarBarraXpENivel() {
 }
 
 function carregarFichasSalvas() {
+  limparChavesLegadasAluno();
   try {
-    const raw = localStorage.getItem(chaveStorageFichas());
+    const ss = window.sessionStorage;
+    const raw = ss ? ss.getItem(chaveStorageFichas()) : null;
     if (raw) {
       const parsed = JSON.parse(raw);
       for (const letra of ['A', 'B', 'C', 'D']) {
@@ -164,7 +188,7 @@ function carregarFichasSalvas() {
         }
       }
     }
-    const ultima = localStorage.getItem(`${chaveStorageFichas()}_ativa`);
+    const ultima = ss ? ss.getItem(`${chaveStorageFichas()}_ativa`) : null;
     if (ultima && ['A', 'B', 'C', 'D'].includes(ultima)) {
       fichaAtual = ultima;
     }
@@ -174,15 +198,23 @@ function carregarFichasSalvas() {
   renderFichaSelecionada();
 }
 
-function salvarFichasNoStorage() {
-  localStorage.setItem(chaveStorageFichas(), JSON.stringify(fichasSalvas));
-  localStorage.setItem(`${chaveStorageFichas()}_ativa`, fichaAtual);
+function salvarFichasNoStorage(sincronizarServidor = true) {
+  try {
+    const ss = window.sessionStorage;
+    if (ss) {
+      ss.setItem(chaveStorageFichas(), JSON.stringify(fichasSalvas));
+      ss.setItem(`${chaveStorageFichas()}_ativa`, fichaAtual);
+    }
+  } catch (_) {}
+  if (sincronizarServidor) {
+    reqAluno('/api/aluno/fichas', 'PUT', { fichas: fichasSalvas, ativa: fichaAtual }).catch(() => {});
+  }
 }
 
 function selecionarFichaTreino(letra) {
   if (!['A', 'B', 'C', 'D'].includes(letra)) return;
   fichaAtual = letra;
-  localStorage.setItem(`${chaveStorageFichas()}_ativa`, fichaAtual);
+  salvarFichasNoStorage(true);
   alternarModoEdicaoFicha(false);
   renderFichaSelecionada();
 }
@@ -226,16 +258,16 @@ function renderFichaSelecionada() {
 
   if (container) {
     container.innerHTML = f.exercicios.length === 0
-      ? '<p style="color:var(--fg-text-muted);font-size:0.84rem;margin:0;">Nenhum exercício nesta ficha. Clique em "Editar treino" para adicionar.</p>'
+      ? '<p class="fg-u-20">Nenhum exercício nesta ficha. Clique em "Editar treino" para adicionar.</p>'
       : f.exercicios.map((ex, idx) => `
-          <div class="fg-ex-bubble ${ex.concluido ? 'done' : ''}" role="checkbox" aria-checked="${ex.concluido}" tabindex="0" onclick="alternarConcluirExercicio(${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();alternarConcluirExercicio(${idx});}">
-            <div style="display:flex;align-items:center;gap:0.75rem;min-width:0;">
+          <div class="fg-ex-bubble ${ex.concluido ? 'done' : ''}" role="checkbox" aria-checked="${ex.concluido}" tabindex="0" data-acao="alternarConcluirExercicio" data-arg="${idx}" data-acao-tecla="alternarConcluirExercicio">
+            <div class="fg-u-21">
               <span class="fg-ex-check">
                 <svg class="fg-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
               </span>
-              <div style="min-width:0;">
-                <div class="fg-ex-name" style="font-size:0.88rem;font-weight:600;">${escapeHtml(ex.nome)}</div>
-                <div style="font-size:0.76rem;color:var(--fg-text-sec);">${escapeHtml(ex.series)}</div>
+              <div class="fg-u-22">
+                <div class="fg-u-23 fg-ex-name">${escapeHtml(ex.nome)}</div>
+                <div class="fg-u-24">${escapeHtml(ex.series)}</div>
               </div>
             </div>
             <span class="fg-badge ${ex.concluido ? 'green' : 'blue'}">${ex.concluido ? '+100 XP ganho' : '+100 XP'}</span>
@@ -253,7 +285,7 @@ function adicionarLinhaExercicioEditor(nome = '', series = '3x12', concluido = f
   row.innerHTML = `
     <input type="text" class="fg-input ed-ex-nome" value="${escapeHtml(nome)}" placeholder="Nome do exercício" required>
     <input type="text" class="fg-input ed-ex-series" value="${escapeHtml(series)}" placeholder="Séries (ex: 4x10)" required>
-    <button type="button" class="fg-btn fg-btn-outline" style="padding:0.55rem 0.7rem;color:var(--fg-danger);" onclick="this.parentElement.remove()" title="Remover exercício">✕</button>
+    <button type="button" class="fg-u-25 fg-btn fg-btn-outline" data-acao="removerExercicio" title="Remover exercício">✕</button>
   `;
   wrap.appendChild(row);
 }
@@ -305,18 +337,16 @@ document.getElementById('formEditarFicha')?.addEventListener('submit', (e) => {
 });
 
 // ── FINALIZAR TREINO (POST /api/aluno/treinos -> ATUALIZA RESUMO + BAIXA) ────
-document.getElementById('btnFinalizarTreino')?.addEventListener('click', async () => {
+async function enviarFinalizarTreino(minutosTreino) {
   const btn = document.getElementById('btnFinalizarTreino');
+  const boxManual = document.getElementById('boxDuracaoManual');
   const f = fichasSalvas[fichaAtual] || FICHAS_PADRAO[fichaAtual];
-  const concluidos = f.exercicios.filter(e => e.concluido).length;
-
-  // Se o aluno finalizou o treino sem marcar exercício por exercício, credita os +100 XP de cada um
-  if (concluidos === 0 && f.exercicios.length > 0) {
-    setXpExerciciosLocal(getXpExerciciosLocal() + f.exercicios.length * XP_POR_EXERCICIO);
-  }
+  const concluidosLista = f.exercicios.filter(e => e.concluido);
+  // Só o que foi marcado como concluído vale XP; nenhum marcado = lista vazia.
+  const exerciciosParaEnviar = concluidosLista.map(e => ({ nome: e.nome, series: e.series }));
 
   const tituloTreino = `Treino ${fichaAtual} — ${f.grupo}`;
-  const minutosTreino = Number(f.minutos || 45);
+  const mins = Math.max(1, Math.min(300, Math.round(Number(minutosTreino) || 1)));
 
   if (btn) {
     btn.disabled = true;
@@ -326,22 +356,29 @@ document.getElementById('btnFinalizarTreino')?.addEventListener('click', async (
   try {
     const resp = await reqAluno('/api/aluno/treinos', 'POST', {
       tipo: tituloTreino,
-      minutos: minutosTreino,
+      minutos: mins,
+      exercicios: exerciciosParaEnviar,
       finalizarSaida: true
     });
 
-    // Reseta os balões da ficha para o próximo dia de treino
+    if (boxManual) boxManual.hidden = true;
+    if (window.FGAlunoTreino && typeof window.FGAlunoTreino.limparCronometro === 'function') {
+      window.FGAlunoTreino.limparCronometro();
+    }
+
     f.exercicios.forEach(e => { e.concluido = false; });
-    salvarFichasNoStorage();
+    setXpExerciciosLocal(0);
+    salvarFichasNoStorage(true);
     renderFichaSelecionada();
 
     if (resp && resp.resumo) {
       aplicarResumoNaTela(resp.resumo);
+      renderPresencaHoje(resp.resumo.presenca);
     } else {
       await carregarDadosAluno();
     }
 
-    showToast(`Treino ${fichaAtual} finalizado! +${minutosTreino} min registrados.`);
+    showToast(`Treino ${fichaAtual} finalizado! +${mins} min registrados.`);
   } catch (err) {
     showToast(err.message || 'Não foi possível finalizar o treino.', 'error');
   } finally {
@@ -350,6 +387,36 @@ document.getElementById('btnFinalizarTreino')?.addEventListener('click', async (
       btn.textContent = 'Finalizar treino';
     }
   }
+}
+
+document.getElementById('btnFinalizarTreino')?.addEventListener('click', async () => {
+  const minCron = window.FGAlunoTreino && typeof window.FGAlunoTreino.obterMinutosCronometro === 'function'
+    ? window.FGAlunoTreino.obterMinutosCronometro()
+    : null;
+  if (minCron !== null) {
+    await enviarFinalizarTreino(minCron);
+    return;
+  }
+  const f = fichasSalvas[fichaAtual] || FICHAS_PADRAO[fichaAtual];
+  const boxManual = document.getElementById('boxDuracaoManual');
+  const inp = document.getElementById('finalizarMinutosInput');
+  if (boxManual && inp) {
+    inp.value = String(Math.max(1, Number(f.minutos || 45)));
+    boxManual.hidden = false;
+    inp.focus();
+  } else {
+    await enviarFinalizarTreino(Number(f.minutos || 45));
+  }
+});
+
+document.getElementById('btnConfirmarFinalizarManual')?.addEventListener('click', async () => {
+  const inp = document.getElementById('finalizarMinutosInput');
+  await enviarFinalizarTreino(Number(inp?.value || 45));
+});
+
+document.getElementById('btnCancelarFinalizarManual')?.addEventListener('click', () => {
+  const boxManual = document.getElementById('boxDuracaoManual');
+  if (boxManual) boxManual.hidden = true;
 });
 
 // ── RENDERIZAÇÃO DAS MÉTRICAS DO RESUMO (/api/aluno/resumo) ─────────────────
@@ -367,34 +434,20 @@ function aplicarResumoNaTela(resumo = {}) {
   const treinosHoje = Array.isArray(resumo.treinosHoje) ? resumo.treinosHoje : [];
 
   setTxt('alunoMinutosHoje', `${minutosHoje} min`);
-  setTxt('alunoMetaMinutosSub', `Meta diária: ${metaMinutos} min`);
+  setTxt('alunoMetaMinutosSub', `Tempo dos treinos finalizados hoje · meta ${metaMinutos} min`);
   setTxt('alunoStreak', `${streak} ${streak === 1 ? 'dia' : 'dias'}`);
   setTxt('alunoTotalTreinos', totalTreinos);
   setTxt('alunoTotalPresencas', totalPresencas);
 
-  const tbTreinos = document.getElementById('tableTreinosHoje');
-  if (tbTreinos) {
-    tbTreinos.innerHTML = treinosHoje.length === 0
-      ? '<tr><td colspan="4" style="color:var(--fg-text-muted);text-align:center;padding:1.5rem;">Nenhum treino finalizado hoje ainda.</td></tr>'
-      : treinosHoje.map(t => {
-          const ref = t.created_at || t.data_hora;
-          const hora = ref
-            ? new Date(ref).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-            : 'Hoje';
-          return `<tr>
-            <td style="color:var(--fg-text-sec);">${hora}</td>
-            <td><strong>${escapeHtml(t.tipo || 'Treino')}</strong></td>
-            <td>${Number(t.minutos || 0)} min</td>
-            <td><span class="fg-badge green">Concluído</span></td>
-          </tr>`;
-        }).join('');
+  if (window.FGAlunoTreino && typeof window.FGAlunoTreino.renderFrequencia === 'function') {
+    window.FGAlunoTreino.renderFrequencia(resumo.diasAtivos || [], streak);
   }
 }
 
 async function carregarDadosAluno() {
-  const nome = localStorage.getItem('fit_user_name') || 'Aluno';
+  const nome = FG.session.get('fit_user_name') || 'Aluno';
   const primeiroNome = nome.split(' ')[0];
-  const academyName = localStorage.getItem('fit_academy_name') || 'Academia FitGesty';
+  const academyName = FG.session.get('fit_academy_name') || 'Academia FitGesty';
 
   const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   setTxt('alunoAcademyName', academyName);
@@ -403,22 +456,47 @@ async function carregarDadosAluno() {
   setTxt('alunoWelcomeTitle', `Olá, ${primeiroNome}!`);
 
   try {
-    const [resumo, avisos] = await Promise.all([
+    const [resumo, avisos, fichasSrv] = await Promise.all([
       reqAluno('/api/aluno/resumo'),
-      reqAluno('/api/announcements').catch(() => [])
+      reqAluno('/api/announcements').catch(() => []),
+      reqAluno('/api/aluno/fichas').catch(() => null)
     ]);
 
+    if (fichasSrv && fichasSrv.fichas) {
+      for (const letra of ['A', 'B', 'C', 'D']) {
+        if (fichasSrv.fichas[letra]) {
+          fichasSalvas[letra] = {
+            grupo: fichasSrv.fichas[letra].grupo || FICHAS_PADRAO[letra].grupo,
+            minutos: Number(fichasSrv.fichas[letra].minutos || FICHAS_PADRAO[letra].minutos),
+            exercicios: Array.isArray(fichasSrv.fichas[letra].exercicios)
+              ? fichasSrv.fichas[letra].exercicios
+              : JSON.parse(JSON.stringify(FICHAS_PADRAO[letra].exercicios))
+          };
+        }
+      }
+      if (fichasSrv.ativa && ['A', 'B', 'C', 'D'].includes(fichasSrv.ativa)) {
+        fichaAtual = fichasSrv.ativa;
+      }
+      salvarFichasNoStorage(false);
+      renderFichaSelecionada();
+    }
+
     aplicarResumoNaTela(resumo);
+    renderPresencaHoje(resumo && resumo.presenca);
+    renderHojeAluno();
+    if (window.FGAlunoPerfil && typeof window.FGAlunoPerfil.carregar === 'function') {
+      window.FGAlunoPerfil.carregar();
+    }
 
     const listaAvisosData = Array.isArray(avisos) ? avisos : [];
     const resumoAvisos = document.getElementById('alunoAvisosResumo');
     if (resumoAvisos) {
       resumoAvisos.innerHTML = listaAvisosData.length === 0
-        ? '<p style="color:var(--fg-text-muted);font-size:0.84rem;">Nenhum comunicado recente.</p>'
-        : listaAvisosData.slice(0, 3).map(a => `
-            <div style="padding:0.85rem;border-radius:10px;background:var(--fg-surface-muted);border:1px solid var(--fg-border);">
-              <div style="font-size:0.86rem;font-weight:700;color:var(--fg-text);margin-bottom:3px;">${escapeHtml(a.title)}</div>
-              <div style="font-size:0.8rem;color:var(--fg-text-sec);">${escapeHtml(a.message)}</div>
+        ? '<p class="fg-u-28">Nenhum comunicado recente.</p>'
+        : listaAvisosData.slice(0, 1).map(a => `
+            <div class="fg-u-29">
+              <div class="fg-u-30">${escapeHtml(a.title)}</div>
+              <div class="fg-u-31">${escapeHtml(a.message)}</div>
             </div>
           `).join('');
     }
@@ -426,14 +504,14 @@ async function carregarDadosAluno() {
     const listaAvisos = document.getElementById('listaAvisosCompletos');
     if (listaAvisos) {
       listaAvisos.innerHTML = listaAvisosData.length === 0
-        ? '<article class="fg-card"><p style="color:var(--fg-text-muted);margin:0;">Nenhum aviso publicado pela academia.</p></article>'
+        ? '<article class="fg-card"><p class="fg-u-32">Nenhum aviso publicado pela academia.</p></article>'
         : listaAvisosData.map(a => `
             <article class="fg-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+              <div class="fg-u-33">
                 <h3 class="fg-card-title">${escapeHtml(a.title)}</h3>
                 <span class="fg-badge blue">${escapeHtml(a.audience || 'Todos')}</span>
               </div>
-              <p style="margin:0;font-size:0.86rem;color:var(--fg-text-sec);">${escapeHtml(a.message)}</p>
+              <p class="fg-u-34">${escapeHtml(a.message)}</p>
             </article>
           `).join('');
     }
@@ -442,91 +520,92 @@ async function carregarDadosAluno() {
   }
 }
 
-// ── CADASTRO DE BIOMETRIA (GET /api/biometric/challenge + POST /api/biometric/register) ──
-function base64urlToBuffer(base64url) {
-  const padding = '='.repeat((4 - (base64url.length % 4)) % 4);
-  const base64 = (base64url + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const raw = atob(base64);
-  const buf = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) buf[i] = raw.charCodeAt(i);
-  return buf.buffer;
-}
-
-function bufferToBase64url(buffer) {
-  const bytes = new Uint8Array(buffer);
-  let str = '';
-  for (const b of bytes) str += String.fromCharCode(b);
-  return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-document.getElementById('btnRegisterBiometric')?.addEventListener('click', async () => {
-  const btn = document.getElementById('btnRegisterBiometric');
-  const msgEl = document.getElementById('biometricStatusMsg');
-
-  if (!window.isSecureContext) {
-    const aviso = 'A biometria exige acesso por http://localhost:3000 ou HTTPS.';
-    if (msgEl) msgEl.textContent = aviso;
-    return showToast(aviso, 'error');
-  }
-
-  if (!window.PublicKeyCredential) {
-    const aviso = 'Este navegador ou dispositivo não suporta autenticação biométrica.';
-    if (msgEl) msgEl.textContent = aviso;
-    return showToast(aviso, 'error');
-  }
-
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Aguardando leitura biométrica...';
-  }
-
-  try {
-    const { challenge } = await reqAluno('/api/biometric/challenge', 'GET');
-    const userName = localStorage.getItem('fit_user_name') || 'Aluno FitGesty';
-    const userId = localStorage.getItem('fit_user_id') || `aluno_${Date.now()}`;
-
-    const cred = await navigator.credentials.create({
-      publicKey: {
-        challenge: base64urlToBuffer(challenge),
-        rp: { name: 'FitGesty' },
-        user: {
-          id: new TextEncoder().encode(userId),
-          name: userName,
-          displayName: userName
-        },
-        pubKeyCredParams: [
-          { alg: -7, type: 'public-key' },
-          { alg: -257, type: 'public-key' }
-        ],
-        authenticatorSelection: {
-          authenticatorAttachment: 'platform',
-          userVerification: 'preferred'
-        },
-        timeout: 60000
-      }
-    });
-
-    const credentialId = cred.id || bufferToBase64url(cred.rawId);
-    const resp = await reqAluno('/api/biometric/register', 'POST', { credentialId });
-
-    localStorage.setItem('fit_biometric_cred_id', credentialId);
-    showToast(resp.message || 'Biometria cadastrada com sucesso!');
-    if (msgEl) msgEl.textContent = resp.message || 'Biometria ativada neste aparelho.';
-  } catch (err) {
-    const texto = err.name === 'NotAllowedError'
-      ? 'Leitura biométrica cancelada ou tempo esgotado.'
-      : (err.message || 'Erro ao cadastrar biometria.');
-    if (msgEl) msgEl.textContent = texto;
-    showToast(texto, 'error');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Cadastrar Biometria neste dispositivo';
-    }
-  }
-});
-
 window.onload = () => {
   carregarFichasSalvas();
   carregarDadosAluno();
 };
+
+// ── ONDA 6: navegação do aluno (delegação de eventos, sem handlers inline) ──
+document.addEventListener('click', (ev) => {
+  const alvo = ev.target && ev.target.closest ? ev.target : null;
+  if (!alvo) return;
+  const nav = alvo.closest('[data-view], [data-go]');
+  if (nav) {
+    const destino = nav.getAttribute('data-view') || nav.getAttribute('data-go');
+    if (destino && typeof window.switchAlunoView === 'function') window.switchAlunoView(destino);
+    return;
+  }
+  const ficha = alvo.closest('[data-ficha]');
+  if (ficha) { selecionarFichaTreino(ficha.getAttribute('data-ficha')); return; }
+  if (alvo.closest('#btnMenuMobile')) { document.getElementById('appSidebar')?.classList.toggle('open'); return; }
+  if (alvo.closest('#btnLogoutAluno, #btnLogoutPerfil')) { if (typeof window.logoutAluno === 'function') window.logoutAluno(); return; }
+  if (alvo.closest('#btnToggleEditarFicha')) { alternarModoEdicaoFicha(); return; }
+  if (alvo.closest('#btnCancelarEdicaoFicha')) { alternarModoEdicaoFicha(false); return; }
+  if (alvo.closest('#btnAdicionarExercicio')) { adicionarLinhaExercicioEditor(); }
+});
+
+// ── ONDA 6: tela Hoje ────────────────────────────────────────────────────────
+function criarElementoAluno(tag, texto, classe) {
+  const el = document.createElement(tag);
+  if (texto !== undefined && texto !== null) el.textContent = String(texto);
+  if (classe) el.className = classe;
+  return el;
+}
+
+function dataHojeLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function renderPresencaHoje(presenca) {
+  const textoEl = document.getElementById('hojePresencaTexto');
+  const btnIn = document.getElementById('btnCheckinAluno');
+  const btnOut = document.getElementById('btnCheckoutAluno');
+  const ativo = Boolean(presenca && presenca.presente);
+  window.__fgPresencaAtiva = ativo;
+  if (textoEl) {
+    if (ativo && presenca.desde) {
+      const hora = new Date(presenca.desde).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      textoEl.textContent = `Você está na academia desde ${hora}`;
+    } else if (ativo) {
+      textoEl.textContent = 'Você está na academia agora.';
+    } else {
+      textoEl.textContent = 'Registre sua chegada para contar presença na unidade.';
+    }
+  }
+  if (btnIn) btnIn.hidden = ativo;
+  if (btnOut) btnOut.hidden = !ativo;
+}
+
+async function registrarPassagemApp(tipo) {
+  const btnIn = document.getElementById('btnCheckinAluno');
+  const btnOut = document.getElementById('btnCheckoutAluno');
+  if (btnIn) btnIn.disabled = true;
+  if (btnOut) btnOut.disabled = true;
+  try {
+    const resp = await reqAluno('/api/catraca/passagem', 'POST', { tipo });
+    showToast(resp.mensagem || (tipo === 'ENTRADA' ? 'Entrada registrada!' : 'Saída registrada!'));
+    await carregarDadosAluno();
+    return resp;
+  } catch (err) {
+    showToast(err.message || 'Não foi possível registrar na catraca.', 'error');
+    return null;
+  } finally {
+    if (btnIn) btnIn.disabled = false;
+    if (btnOut) btnOut.disabled = false;
+  }
+}
+
+document.getElementById('btnCheckinAluno')?.addEventListener('click', () => registrarPassagemApp('ENTRADA'));
+document.getElementById('btnCheckoutAluno')?.addEventListener('click', () => registrarPassagemApp('SAIDA'));
+
+function renderHojeAluno() {
+  const f = fichasSalvas[fichaAtual] || FICHAS_PADRAO[fichaAtual];
+  const titulo = document.getElementById('hojeFichaTitulo');
+  if (titulo) titulo.textContent = `Treino ${fichaAtual} — ${f.grupo}`;
+  const info = document.getElementById('hojeFichaInfo');
+  if (info) info.textContent = `${f.exercicios.length} exercícios • ${f.minutos} min`;
+}
+
+// Ações da interface: delegação FGAcoes (sem handlers inline).
+(typeof FGAcoes !== 'undefined') && FGAcoes.registrar({ alternarConcluirExercicio: (el) => alternarConcluirExercicio(Number(el.dataset.arg)), removerExercicio: (el) => el.parentElement.remove() });

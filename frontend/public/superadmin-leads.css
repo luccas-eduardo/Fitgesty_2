@@ -1,0 +1,118 @@
+/* ==========================================================================
+   FitGesty — Estilos da tabela expansível de Leads Comerciais (SuperAdmin)
+   Usa exclusivamente tokens do Conjunto A (fitgesty-ui.css).
+   ========================================================================== */
+
+.fg-lead-main-name {
+  display: block;
+  font-weight: 700;
+  color: var(--fg-text);
+}
+
+.fg-lead-sub {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--fg-text-sec);
+  margin-top: 2px;
+}
+
+.fg-lead-meta {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--fg-text-muted);
+  margin-top: 2px;
+}
+
+.fg-lead-wa-link {
+  color: var(--fg-primary);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.fg-lead-wa-link:hover {
+  text-decoration: underline;
+}
+
+.fg-lead-status-select {
+  min-width: 132px;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.78rem;
+}
+
+.fg-lead-toggle-btn {
+  white-space: nowrap;
+}
+
+.fg-lead-details-row[hidden] {
+  display: none;
+}
+
+.fg-lead-details-cell {
+  background: var(--fg-surface-muted);
+  padding: 1rem 1.15rem;
+}
+
+.fg-lead-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.85rem 1.15rem;
+}
+
+.fg-lead-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fg-lead-detail-item--wide {
+  grid-column: 1 / -1;
+}
+
+.fg-lead-detail-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fg-text-muted);
+}
+
+.fg-lead-detail-val {
+  font-size: 0.82rem;
+  color: var(--fg-text);
+  word-break: break-word;
+}
+
+.fg-lead-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 2px;
+}
+
+.fg-lead-empty {
+  text-align: center;
+  color: var(--fg-text-muted);
+  padding: 1.5rem;
+}
+
+.fg-lead-actions-cell .fg-acoes {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 640px) {
+  .fg-lead-actions-cell .fg-acoes {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .fg-lead-details-grid {
+    grid-template-columns: 1fr;
+    max-width: calc(100vw - 5rem);
+  }
+  .fg-lead-details-cell {
+    white-space: normal;
+    padding: 0.85rem;
+  }
+}

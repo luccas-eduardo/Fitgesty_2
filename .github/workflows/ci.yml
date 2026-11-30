@@ -1,0 +1,25 @@
+# CI do FitGesty: roda em todo pull request e em cada push na main.
+# O Render publica a main assim que ela muda; por isso o CI precisa estar verde antes do merge
+# (ver docs/DEPLOY-RENDER.md). Sem dependências externas: só Node.js.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Testes (node --test)
+        run: npm test
+      - name: Contraste WCAG da paleta (ADR-013)
+        run: node scripts/contrast-check.js

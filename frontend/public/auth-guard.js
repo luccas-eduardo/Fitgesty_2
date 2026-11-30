@@ -1,67 +1,83 @@
+/* ==========================================================================
+   FitGesty — auth-guard.js (portão de páginas protegidas, lado do cliente)
+   Pré-requisito: session.js carregado antes. A página só é revelada depois que
+   /api/auth/me aceitar o Bearer DESTA aba e o perfil bater com a página.
+   Cookie presente + sessionStorage vazio (ex.: URL colada em aba nova) => /login.html.
+   Defesa em profundidade: a API revalida o token em cada chamada.
+   ========================================================================== */
 (function () {
+  'use strict';
+
+  var root = document.documentElement;
+  // Falha fechada: oculta já (o <style id="fg-guard-style"> no <head> faz o mesmo antes deste script rodar).
+  root.style.visibility = 'hidden';
+
   if (window.location.search) {
     window.history.replaceState({}, document.title, window.location.pathname);
   }
 
-  document.documentElement.style.visibility = 'hidden';
-
-  const path = window.location.pathname.toLowerCase();
-  const token = localStorage.getItem('fit_token');
-  const role = localStorage.getItem('fit_role');
-  const isDemo = localStorage.getItem('fit_is_demo') === 'true';
-
-  const regrasPorPagina = [
-    { match: ['/superadmin.html', '/superadmin'], roles: ['superadmin'], permiteDemo: false },
-    { match: ['/admin.html', '/admin'], roles: ['admin'], permiteDemo: true },
-    { match: ['/funcionario.html', '/funcionario'], roles: ['admin', 'funcionario'], permiteDemo: false },
-    { match: ['/aluno.html', '/aluno'], roles: ['aluno'], permiteDemo: false }
+  var FG = window.FG;
+  var regrasPorPagina = [
+    { match: ['/superadmin.html', '/superadmin'], roles: ['superadmin'] },
+    { match: ['/admin.html', '/admin'], roles: ['admin'] },
+    { match: ['/funcionario.html', '/funcionario'], roles: ['admin', 'funcionario', 'professor'] },
+    { match: ['/aluno.html', '/aluno'], roles: ['aluno'] }
   ];
 
-  const cleanPath = path.replace(/\/+$/, '');
-  const regra = regrasPorPagina.find(r => r.match.some(m => cleanPath.endsWith(m)));
+  var cleanPath = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  var regra = regrasPorPagina.find(function (r) {
+    return r.match.some(function (m) { return cleanPath.endsWith(m); });
+  });
 
-  if (!regra) {
+  function irParaLogin() {
+    if (FG) FG.session.clear();
     window.location.replace('/login.html');
-    return;
   }
 
-  const tokenInvalido = !token || (!regra.permiteDemo && (isDemo || token === 'demo_token_fitgesty'));
-  const roleInvalida = !role || !regra.roles.includes(role);
-
-  if (tokenInvalido || roleInvalida) {
-    localStorage.removeItem('fit_token');
-    localStorage.removeItem('fit_role');
-    localStorage.removeItem('fit_is_demo');
-    window.location.replace('/login.html');
-    return;
+  function revelar() {
+    root.style.visibility = 'visible';
   }
 
-  if (isDemo && regra.permiteDemo) {
-    document.documentElement.style.visibility = 'visible';
-    return;
-  }
+  var validando = 0; // descarta respostas de validações antigas (pageshow + carga inicial)
 
-  fetch('/api/auth/me', {
-    credentials: 'same-origin',
-    headers: { 'Authorization': `Bearer ${token}` }
-  })
-    .then(res => {
-      if (!res.ok) throw new Error('Sessão inválida');
-      return res.json();
+  function validar() {
+    if (!FG || !regra) return irParaLogin();
+    FG.session.purgeLegacy();
+
+    var token = FG.session.token();
+    var role = FG.session.role();
+    if (!token || !role || regra.roles.indexOf(role) === -1) return irParaLogin();
+
+    root.style.visibility = 'hidden';
+    var minhaValidacao = ++validando;
+
+    fetch('/api/auth/me', {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Authorization': 'Bearer ' + token }
     })
-    .then(user => {
-      if (!user || !regra.roles.includes(user.role)) {
-        throw new Error('Perfil não autorizado');
-      }
-      localStorage.setItem('fit_role', user.role);
-      if (user.academyId) localStorage.setItem('fit_academy_id', user.academyId);
-      if (user.id) localStorage.setItem('fit_user_id', user.id);
-      document.documentElement.style.visibility = 'visible';
-    })
-    .catch(() => {
-      localStorage.removeItem('fit_token');
-      localStorage.removeItem('fit_role');
-      localStorage.removeItem('fit_is_demo');
-      window.location.replace('/login.html');
-    });
+      .then(function (res) {
+        if (!res.ok) throw new Error('Sessão inválida');
+        return res.json();
+      })
+      .then(function (user) {
+        if (minhaValidacao !== validando) return;
+        // Sessão de demonstração não é aceita no cliente; o perfil confirmado pelo servidor precisa bater com a página.
+        if (!user || user.isDemo || regra.roles.indexOf(user.role) === -1) throw new Error('Perfil não autorizado');
+        FG.session.saveProfile(user);
+        revelar();
+      })
+      .catch(function () {
+        if (minhaValidacao !== validando) return;
+        irParaLogin();
+      });
+  }
+
+  validar();
+
+  // Voltar/avançar do navegador pode restaurar a página do bfcache já revelada, mesmo após logout:
+  // oculta e revalida no servidor antes de mostrar de novo.
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) validar();
+  });
 })();

@@ -3,282 +3,479 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FitGesty — Sistema de Gestão e Rentabilidade para Academias</title>
+  <title>FitGesty — Gestão e Retenção para Academias</title>
+  <meta name="description" content="Sistema completo para atrair mais alunos, eliminar o churn e assumir o controle financeiro da sua academia.">
   <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/plus-jakarta-sans-latin-wght.woff2">
+  <link rel="preload" as="image" fetchpriority="high" imagesrcset="assets/lp/hero-academia-960.jpg 960w, assets/lp/hero-academia.jpg 1920w" imagesizes="100vw">
+  <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="design-tokens.css">
-  <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="landing.css">
   <link rel="stylesheet" href="lead-bot.css">
 </head>
-<body>
-  <a class="skip-link" href="#conteudo-lp">Pular para o conteúdo principal</a>
+<body class="light-theme lp-surface lp-texture-atmosphere">
 
-  <!-- HEADER INSTITUCIONAL -->
-  <header class="site-header">
-    <a href="/" class="brand-logo" aria-label="Página Inicial do FitGesty">
-      <img src="assets/logo.png" alt="FitGesty" class="brand-logo-img">
-    </a>
+  <a class="lp-skip-link lp-focus-ring" href="#conteudo-principal">Ir para o conteúdo principal</a>
 
-    <nav class="nav-links" aria-label="Navegação Principal">
-      <a href="#proposta">O Triângulo Virtuoso</a>
-      <a href="#metricas">Métricas do Gestor</a>
-      <a href="#diferenciais">Diferenciais</a>
-      <a href="#engenharia">Arquitetura Técnica</a>
-    </nav>
-
-    <div class="header-actions" style="display:flex;align-items:center;gap:0.65rem;">
-      <a href="/login.html" class="btn-secondary-action" style="padding: 0.55rem 1.05rem; font-size: 0.85rem; font-weight: 600;">
-        Entrar
+  <header class="lp-header" id="topo">
+    <div class="lp-container lp-header-inner">
+      <a href="#topo" class="lp-brand lp-focus-ring" aria-label="FitGesty início">
+        <span class="lp-brand-mark" aria-hidden="true">
+          <img src="assets/icon-128.png" alt="" width="28" height="28">
+        </span>
+        <span class="lp-brand-wordmark">Fit<span>Gesty</span></span>
       </a>
-      <button type="button" class="btn-secondary-action" data-open-demo-chat style="padding: 0.55rem 1.05rem; font-size: 0.85rem;">
-        Atendimento com Consultor
-      </button>
-      <button type="button" class="btn-primary-action" onclick="entrarModoDemo()" style="padding: 0.55rem 1.15rem; font-size: 0.85rem; border: none; cursor: pointer;">
-        Testar Sistema Gratuito!
-      </button>
+
+      <nav class="lp-nav" aria-label="Navegação principal">
+        <a href="#problema" class="lp-nav-link lp-focus-ring">O Problema</a>
+        <a href="#solucao" class="lp-nav-link lp-focus-ring">A Solução</a>
+        <a href="#produto" class="lp-nav-link lp-focus-ring">Produto</a>
+        <a href="#planos" class="lp-nav-link lp-focus-ring">Planos</a>
+        <a href="#consultor" class="lp-nav-link lp-focus-ring">Consultor</a>
+      </nav>
+
+      <div class="lp-header-actions">
+        <a href="/login.html" class="lp-nav-login lp-focus-ring">Entrar</a>
+        <button type="button" class="lp-btn lp-btn-primary lp-btn-header lp-focus-ring" data-cta-context="demonstracao">
+          Agendar demonstração grátis
+        </button>
+        <button
+          type="button"
+          id="mobileMenuBtn"
+          class="lp-menu-toggle lp-focus-ring"
+          aria-expanded="false"
+          aria-controls="mobileNavDrawer"
+          aria-label="Abrir menu de navegação">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobileNavDrawer" class="lp-mobile-drawer" hidden>
+      <div class="lp-container lp-mobile-drawer-inner">
+        <nav class="lp-mobile-links" aria-label="Navegação mobile">
+          <a href="#problema" class="lp-mobile-link lp-focus-ring">O Problema</a>
+          <a href="#solucao" class="lp-mobile-link lp-focus-ring">A Solução</a>
+          <a href="#produto" class="lp-mobile-link lp-focus-ring">Produto</a>
+          <a href="#planos" class="lp-mobile-link lp-focus-ring">Planos e Mensalidades</a>
+          <a href="#como-funciona" class="lp-mobile-link lp-focus-ring">Como funciona</a>
+          <a href="#consultor" class="lp-mobile-link lp-focus-ring">Consultor</a>
+        </nav>
+        <div class="lp-mobile-actions">
+          <button type="button" class="lp-btn lp-btn-secondary lp-focus-ring" data-cta-context="consultor">
+            Atendimento com Consultor
+          </button>
+          <a href="/login.html" class="lp-btn lp-btn-ghost lp-focus-ring">Já sou aluno • Entrar</a>
+        </div>
+      </div>
     </div>
   </header>
 
-  <main id="conteudo-lp">
-    <!-- HERO SECTION -->
-    <section class="hero-wrap">
-      <h2 class="hero-headline reveal-on-scroll">
-        Atraia mais alunos, elimine o Churn e assuma o controle <em>financeiro da sua academia</em>.
-      </h2>
-
-      <p class="hero-lead reveal-on-scroll">
-        O FitGesty foi desenhado para resolver as duas maiores sangrias do setor fitness: o abandono precoce de planos e a perda de visitantes no site. Gestão e Rentabilidade para Academias com foco em retenção e alta performance.
-      </p>
-
-      <div class="hero-cta-group reveal-on-scroll">
-        <button type="button" class="btn-primary-action" onclick="entrarModoDemo()" style="border: none; cursor: pointer;">
-          Testar Sistema Gratuito!
-        </button>
-        <a href="/login.html" class="btn-secondary-action">
-          Já sou usuário • Entrar
-        </a>
-        <button type="button" class="btn-secondary-action" data-open-demo-chat>
-          Atendimento com Consultor
-        </button>
+  <main id="conteudo-principal">
+    <!-- 1. HERO -->
+    <section class="lp-hero" id="hero">
+      <div class="lp-parallax lp-parallax--hero" data-lp-parallax aria-hidden="true">
+        <img class="lp-parallax-img"
+             src="assets/lp/hero-academia.jpg"
+             srcset="assets/lp/hero-academia-960.jpg 960w, assets/lp/hero-academia.jpg 1920w"
+             sizes="100vw" width="1920" height="1280" alt="" fetchpriority="high" decoding="async">
       </div>
 
-      <!-- SHOWCASE COM CARDS FLUTUANTES -->
-      <div class="showcase-container reveal-on-scroll">
-        <!-- Floating Badge Esquerdo -->
-        <div class="float-badge float-badge-left">
-          <div style="width:36px;height:36px;border-radius:8px;background:rgba(37,99,235,0.12);display:flex;align-items:center;justify-content:center;color:#2563eb;font-weight:700;">
-            ✓
+      <div class="lp-container lp-hero-grid">
+        <div class="lp-hero-copy">
+
+          <h1 class="lp-h1">
+            Atraia mais alunos, elimine o churn e
+            <span class="lp-h1-accent">assuma o controle financeiro da sua academia.</span>
+          </h1>
+
+          <p class="lp-hero-sub">
+            Centralize controle de acesso, vencimentos, equipamentos e salas, fluxo de caixa e portal do aluno em uma operação desenhada para acabar com planilhas soltas e cancelamentos silenciosos.
+          </p>
+
+          <div class="lp-hero-ctas">
+            <button type="button" class="lp-btn lp-btn-primary lp-focus-ring" data-cta-context="demonstracao">
+              Agendar demonstração grátis
+            </button>
+            <button type="button" class="lp-btn lp-btn-secondary lp-btn-on-dark lp-focus-ring" data-cta-context="consultor">
+              Atendimento com Consultor
+            </button>
           </div>
-          <div style="text-align:left;">
-            <p style="font-size:0.75rem;color:#64748b;font-weight:600;text-transform:uppercase;">Novo Contato Qualificado</p>
-            <strong style="font-size:0.85rem;color:#0f172a;">Lead Qualificado • Musculação & Funcional</strong>
+          <div class="lp-hero-links">
+            <a href="/login.html" class="lp-btn-inline lp-focus-ring">
+              Já sou aluno • Entrar
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"></path>
+                <path d="m12 5 7 7-7 7"></path>
+              </svg>
+            </a>
+            <button type="button" class="lp-btn-inline lp-btn-student-link lp-focus-ring" data-cta-context="aluno">
+              Procurando academia para treinar?
+            </button>
           </div>
         </div>
 
-        <!-- Floating Badge Direito -->
-        <div class="float-badge float-badge-right">
-          <div style="width:36px;height:36px;border-radius:8px;background:rgba(37,99,235,0.12);display:flex;align-items:center;justify-content:center;color:#2563eb;font-weight:700;">
-            ⚡
-          </div>
-          <div style="text-align:left;">
-            <p style="font-size:0.75rem;color:#64748b;font-weight:600;text-transform:uppercase;">Taxa de Retenção</p>
-            <strong style="font-size:0.85rem;color:#0f172a;">+18.4% de renovações anuais</strong>
-          </div>
+      </div>
+    </section>
+
+    <!-- 2. FAIXA DE DESTAQUE EM CONTRASTE ALTO -->
+    <section class="lp-strip" aria-label="Pilares operacionais da plataforma">
+      <div class="lp-container lp-strip-grid">
+        <div class="lp-strip-item">
+          <span class="lp-strip-label">Recepção e Catraca</span>
+          <span class="lp-strip-value">Entrada liberada para cadastros ativos</span>
+        </div>
+        <div class="lp-strip-item">
+          <span class="lp-strip-label">Gestor e DRE</span>
+          <span class="lp-strip-value">Visão clara de receitas e despesas</span>
+        </div>
+        <div class="lp-strip-item">
+          <span class="lp-strip-label">Equipamentos e salas</span>
+          <span class="lp-strip-value">Situação de cada recurso sempre à vista</span>
+        </div>
+        <div class="lp-strip-item">
+          <span class="lp-strip-label">Portal do Aluno</span>
+          <span class="lp-strip-value">Check-in, avisos e rotina em um só acesso</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. O PROBLEMA -->
+    <section class="lp-section lp-reveal" id="problema">
+      <div class="lp-container">
+        <div class="lp-section-head">
+          <span class="lp-section-kicker"><span class="lp-kicker-num">1</span> O problema</span>
+          <h2 class="lp-h2">Planilhas, mensagens soltas e recepção no improviso custam caro todo mês</h2>
+          <p class="lp-section-lead">
+            Quando matrícula, catraca e financeiro vivem separados, a academia perde margem sem perceber onde o dinheiro está vazando.
+          </p>
         </div>
 
-        <!-- Preview do Dashboard -->
-        <div class="dashboard-preview">
-          <div class="mockup-header">
-            <div class="mockup-dots">
-              <span></span><span></span><span></span>
-            </div>
-            <span class="mockup-title">Visão Geral da Academia</span>
-            <span style="font-size:0.75rem;color:#16a34a;font-weight:600;">● Sistema Operacional</span>
-          </div>
+        <div class="lp-problem-grid">
+          <article class="lp-card lp-problem-card">
+            <span class="lp-card-index">1</span>
+            <h3 class="lp-h3">Inadimplência descoberta tarde demais</h3>
+            <p class="lp-card-text">
+              Sem controle claro de vencimentos e cadastros ativos na recepção, o atraso se acumula por semanas antes de alguém cobrar na entrada.
+            </p>
+          </article>
 
-          <!-- Mini KPI Card -->
-          <div class="mockup-card-kpi">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
-              <span style="font-size:0.8rem;color:#475569;font-weight:600;">Alunos Ativos & Tendência</span>
-              <span style="font-size:0.75rem;color:#16a34a;background:rgba(22,163,74,0.1);padding:2px 8px;border-radius:4px;">+12% mês</span>
-            </div>
-            <div style="font-size:2rem;font-weight:800;color:#0f172a;font-family:var(--font-display);margin-bottom:0.5rem;">
-              142 <span style="font-size:0.9rem;color:#64748b;font-weight:400;">matriculados</span>
-            </div>
-            <svg viewBox="0 0 200 40" style="width:100%;height:36px;overflow:visible;">
-              <path d="M0,32 Q50,22 90,26 T150,12 T200,4" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/>
-            </svg>
-          </div>
+          <article class="lp-card lp-problem-card">
+            <span class="lp-card-index">2</span>
+            <h3 class="lp-h3">Churn silencioso sem sinal de alerta</h3>
+            <p class="lp-card-text">
+              Quem reduz a frequência costuma cancelar no vencimento seguinte. Sem registro centralizado de presença, a equipe só vê a saída depois da baixa.
+            </p>
+          </article>
 
-          <!-- Mini Heatmap Card -->
-          <div class="mockup-card-heatmap">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
-              <span style="font-size:0.8rem;color:#475569;font-weight:600;">Ocupação por Catraca</span>
-              <span style="font-size:0.75rem;color:#0f172a;background:#e2e8f0;padding:2px 8px;border-radius:4px;">Pico: 18h às 20h</span>
-            </div>
-            <p style="font-size:0.78rem;color:#64748b;margin-bottom:0.75rem;">Visão em tempo real da capacidade física instalada</p>
-            <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px;">
-              <div style="height:18px;border-radius:3px;background:rgba(37,99,235,0.2);"></div>
-              <div style="height:18px;border-radius:3px;background:rgba(37,99,235,0.5);"></div>
-              <div style="height:18px;border-radius:3px;background:rgba(37,99,235,0.3);"></div>
-              <div style="height:18px;border-radius:3px;background:rgba(234,88,12,0.6);"></div>
-              <div style="height:18px;border-radius:3px;background:#ef4444;"></div>
-              <div style="height:18px;border-radius:3px;background:rgba(37,99,235,0.4);"></div>
-            </div>
+          <article class="lp-card lp-problem-card">
+            <span class="lp-card-index">3</span>
+            <h3 class="lp-h3">Financeiro no escuro e retrabalho</h3>
+            <p class="lp-card-text">
+              Conferir comprovantes em grupo de conversa e consolidar despesas manualmente impede o dono de saber o resultado real da operação.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. A SOLUÇÃO (TRIÂNGULO VIRTUOSO) -->
+    <section class="lp-section lp-section-alt lp-reveal" id="solucao">
+      <div class="lp-container lp-solution-grid">
+        <div class="lp-solution-copy">
+          <span class="lp-section-kicker"><span class="lp-kicker-num">2</span> A solução</span>
+          <h2 class="lp-h2">O Triângulo Virtuoso da gestão sustentável</h2>
+          <p class="lp-section-lead">
+            O FitGesty conecta três frentes que precisam conversar o tempo todo para a academia crescer sem virar caos administrativo.
+          </p>
+
+          <ul class="lp-triangle-list">
+            <li>
+              <strong>1. Atração e Conversão</strong>
+              <span>Cadastro ágil de novos leads e acompanhamento comercial organizado.</span>
+            </li>
+            <li>
+              <strong>2. Retenção e Experiência</strong>
+              <span>Portal do Aluno com treinos, frequência e cronômetro, e comunicação direta via avisos para manter constância nos treinos.</span>
+            </li>
+            <li>
+              <strong>3. Controle Financeiro e DRE</strong>
+              <span>Vencimentos, despesas, receitas e situação do aluno reunidos no painel do gestor.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="lp-triangle-diagram" aria-label="Diagrama do Triângulo Virtuoso">
+          <svg class="lp-triangle-svg" viewBox="0 0 360 300" fill="none" aria-hidden="true">
+            <polygon points="180,32 48,256 312,256" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></polygon>
+            <circle cx="180" cy="32" r="10" class="lp-svg-node-accent"></circle>
+            <circle cx="48" cy="256" r="10" class="lp-svg-node-support"></circle>
+            <circle cx="312" cy="256" r="10" class="lp-svg-node-support"></circle>
+          </svg>
+          <div class="lp-tri-node lp-tri-top">
+            <span class="lp-tri-tag">Vértice 1</span>
+            <strong>Atração e Conversão</strong>
+          </div>
+          <div class="lp-tri-node lp-tri-left">
+            <span class="lp-tri-tag">Vértice 2</span>
+            <strong>Retenção e Experiência</strong>
+          </div>
+          <div class="lp-tri-node lp-tri-right">
+            <span class="lp-tri-tag">Vértice 3</span>
+            <strong>Controle Financeiro e DRE</strong>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SEÇÃO: O TRIÂNGULO VIRTUOSO -->
-    <section id="proposta" class="content-section">
-      <div style="text-align:center;" class="reveal-on-scroll">
-        <p class="section-eyebrow">Arquitetura de Valor</p>
-        <h2 class="section-heading">O Triângulo Virtuoso do FitGesty</h2>
-        <p class="section-subtext" style="margin: 0 auto;">
-          O proprietário só tem lucro sustentável quando a equipe opera com produtividade e o aluno tem motivos diários para não desistir do treino.
-        </p>
-      </div>
+    <!-- 5. O PRODUTO POR DENTRO -->
+    <section class="lp-section lp-reveal" id="produto">
+      <div class="lp-container">
+        <div class="lp-section-head">
+          <span class="lp-section-kicker"><span class="lp-kicker-num">3</span> O produto por dentro</span>
+          <h2 class="lp-h2">Módulos reais conectados à rotina da sua equipe</h2>
+          <p class="lp-section-lead">
+            Cada módulo resolve uma etapa prática do dia a dia entre recepção, gestão e aluno.
+          </p>
+        </div>
 
-      <div class="value-triad-grid">
-        <!-- 1. O DONO -->
-        <article class="pillar-card reveal-on-scroll">
-          <div class="pillar-icon-box blue">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>
-            </svg>
-          </div>
-          <h3>1. O Dono da Academia</h3>
-          <p>Decisão estratégica orientada a dados financeiros reais, identificação antecipada de desistências e controle do retorno por metro quadrado.</p>
-          <ul class="pillar-checklist">
-            <li><span class="check-svg">✓</span> Sparkline de tendência e Churn em tempo real</li>
-            <li><span class="check-svg">✓</span> Heatmap semanal de horários de pico e ociosidade</li>
-            <li><span class="check-svg">✓</span> Pipeline comercial com captação direta de alunos</li>
-          </ul>
-        </article>
+        <div class="lp-modules-grid">
+          <article class="lp-card lp-module-card">
+            <h3 class="lp-h3">Gestor e DRE</h3>
+            <p class="lp-card-text">Visão de entradas, despesas da academia e acompanhamento financeiro no painel do gestor.</p>
+          </article>
 
-        <!-- 2. A EQUIPE -->
-        <article class="pillar-card reveal-on-scroll" style="transition-delay: 0.1s;">
-          <div class="pillar-icon-box navy">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="4" width="18" height="18" rx="2"/><path d="m9 12 2 2 4-4"/>
-            </svg>
-          </div>
-          <h3>2. A Equipe Operacional</h3>
-          <p>Ambiente seguro para recepção e instrutores executarem tarefas diárias, agendarem salas e gerenciarem inventário de aparelhos sem falhas.</p>
-          <ul class="pillar-checklist">
-            <li><span class="check-svg">✓</span> Reservas coletivas com isolamento atômico seguro</li>
-            <li><span class="check-svg">✓</span> Delegação ágil de atividades de manutenção</li>
-            <li><span class="check-svg">✓</span> Sem acesso a dados fiscais ou métricas do dono</li>
-          </ul>
-        </article>
+          <article class="lp-card lp-module-card">
+            <h3 class="lp-h3">Alunos e Vencimentos</h3>
+            <p class="lp-card-text">Cadastro completo, situação de mensalidades, histórico de pagamentos e renovação sem planilhas.</p>
+          </article>
 
-        <!-- 3. O ALUNO -->
-        <article class="pillar-card reveal-on-scroll" style="transition-delay: 0.2s;">
-          <div class="pillar-icon-box cyan">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"/><path d="m10 15 5-3-5-3v6Z"/>
-            </svg>
-          </div>
-          <h3>3. O Aluno & Atleta</h3>
-          <p>O maior inimigo da mensalidade é o desânimo. Um portal atlético de alto nível que transforma o treino em uma jornada de progressão diária.</p>
-          <ul class="pillar-checklist">
-            <li><span class="check-svg">✓</span> Activity Metric Rings em SVG (Move/Calorias/Hidratação)</li>
-            <li><span class="check-svg">✓</span> Progressão de Níveis & XP com barra dinâmica</li>
-            <li><span class="check-svg">✓</span> Acessibilidade digital (Alto Contraste WCAG 2.1 AA)</li>
-          </ul>
-        </article>
+          <article class="lp-card lp-module-card">
+            <h3 class="lp-h3">Catraca</h3>
+            <p class="lp-card-text">Controle de liberação na entrada conectado ao status do aluno para proteger a receita na recepção.</p>
+          </article>
+
+          <article class="lp-card lp-module-card">
+            <h3 class="lp-h3">Equipamentos e salas</h3>
+            <p class="lp-card-text">Cadastro de equipamentos, salas e espaços, com a situação de cada um: operacional, em manutenção, quebrado ou fora de uso.</p>
+          </article>
+
+          <article class="lp-card lp-module-card">
+            <h3 class="lp-h3">Avisos e Tarefas</h3>
+            <p class="lp-card-text">Comunicados diretos para alunos e organização interna de tarefas operacionais da equipe.</p>
+          </article>
+
+          <article class="lp-card lp-module-card">
+            <h3 class="lp-h3">Portal do Aluno</h3>
+            <p class="lp-card-text">Área dedicada com acesso protegido para o aluno consultar treinos, frequência, plano e informações da unidade.</p>
+          </article>
+        </div>
       </div>
     </section>
 
-    <!-- SEÇÃO: DIFERENCIAIS DE MERCADO -->
-    <section id="diferenciais" class="content-section" style="padding-top:2rem;">
-      <div style="text-align:left;" class="reveal-on-scroll">
-        <p class="section-eyebrow">Inovação e Tecnologia</p>
-        <h2 class="section-heading">Construído para substituir o legado.</h2>
-        <p class="section-subtext">
-          Chega de sistemas pesados e formulários estáticos que ninguém preenche.
+    <!-- 5.1 FAIXA FOTOGRÁFICA (parallax) -->
+    <section class="lp-faixa" aria-label="Convite para a demonstração">
+      <div class="lp-parallax lp-parallax--faixa" data-lp-parallax aria-hidden="true">
+        <img class="lp-parallax-img"
+             src="assets/lp/faixa-academia.jpg"
+             srcset="assets/lp/faixa-academia-960.jpg 960w, assets/lp/faixa-academia.jpg 1920w"
+             sizes="100vw" width="1920" height="1275" alt="" loading="lazy" decoding="async">
+      </div>
+      <div class="lp-container lp-faixa-copy">
+        <p class="lp-faixa-title">Veja o FitGesty funcionando na sua academia</p>
+        <p class="lp-faixa-sub">Nenhum contato é feito automaticamente.</p>
+        <button type="button" class="lp-btn lp-btn-primary lp-focus-ring" data-cta-context="demonstracao">
+          Agendar demonstração grátis
+        </button>
+      </div>
+    </section>
+
+    <!-- 6. PLANOS E MENSALIDADES -->
+    <section class="lp-section lp-section-alt lp-reveal" id="planos">
+      <div class="lp-container">
+        <div class="lp-section-head">
+          <span class="lp-section-kicker"><span class="lp-kicker-num">4</span> Planos e mensalidades</span>
+          <h2 class="lp-h2">Valores transparentes para começar no tamanho da sua operação</h2>
+          <p class="lp-section-lead">
+            Escolha a faixa conforme o número de unidades e confirme na demonstração a configuração exata de implantação e operação.
+          </p>
+        </div>
+
+        <div class="lp-pricing-grid">
+          <article class="lp-card lp-price-card">
+            <div class="lp-price-head">
+              <h3 class="lp-h3">Starter (1 unidade)</h3>
+              <p class="lp-price-sub">Para operar 1 unidade com os módulos essenciais</p>
+            </div>
+            <p class="lp-price-value">
+              <span class="lp-price-currency">R$</span>149<span class="lp-price-period">/mês</span>
+            </p>
+            <ul class="lp-price-list">
+              <li>1 unidade</li>
+              <li>Gestor/DRE, Alunos e vencimentos, Catraca, Equipamentos e salas, Avisos e Tarefas, Portal do Aluno</li>
+              <li>Gestão completa da operação do dia a dia</li>
+            </ul>
+            <button type="button" class="lp-btn lp-btn-secondary lp-focus-ring" data-cta-context="demonstracao">
+              Solicitar Starter
+            </button>
+          </article>
+
+          <article class="lp-card lp-price-card lp-price-card-featured">
+            <span class="lp-price-pill">Mais completo</span>
+            <div class="lp-price-head">
+              <h3 class="lp-h3">Pro (Completo)</h3>
+              <p class="lp-price-sub">Para operar 1 unidade com captação de alunos</p>
+            </div>
+            <p class="lp-price-value">
+              <span class="lp-price-currency">R$</span>299<span class="lp-price-period">/mês</span>
+            </p>
+            <ul class="lp-price-list">
+              <li>1 unidade</li>
+              <li>Gestor/DRE, Alunos e vencimentos, Catraca, Equipamentos e salas, Avisos e Tarefas, Portal do Aluno</li>
+              <li>Funil de captação de alunos: quem procura academia na sua cidade pelo FitGesty chega direto ao seu painel</li>
+              <li>
+                <span>Sugestões de ações para trazer alunos de volta e captar novos</span>
+                <span class="lp-soon-badge">Em breve</span>
+                <small class="lp-soon-desc">Próxima versão: sugestões prontas para reativar alunos que pararam de treinar e captar novos, com base nos seus próprios dados.</small>
+              </li>
+            </ul>
+            <button type="button" class="lp-btn lp-btn-primary lp-focus-ring" data-cta-context="demonstracao">
+              Agendar com plano Pro
+            </button>
+          </article>
+
+          <article class="lp-card lp-price-card">
+            <div class="lp-price-head">
+              <h3 class="lp-h3">Enterprise Multi-Unidade</h3>
+              <p class="lp-price-sub">Para redes com várias unidades</p>
+            </div>
+            <div class="lp-price-soon-wrap">
+              <span class="lp-soon-badge lp-soon-badge-lg">Em breve</span>
+            </div>
+            <p class="lp-price-enterprise-copy">
+              Para redes com várias unidades. Na próxima versão, um assistente com inteligência artificial vai ajudar o dono nas finanças e na captação de alunos.
+            </p>
+            <button type="button" class="lp-btn lp-btn-secondary lp-price-cta-bottom lp-focus-ring" data-cta-context="consultor">
+              Quero saber quando lançar
+            </button>
+          </article>
+        </div>
+
+        <p class="lp-pricing-footnote">
+          Recursos marcados como 'Em breve' ainda estão em desenvolvimento e não fazem parte da contratação atual. As condições de implantação são apresentadas a quem solicitar a proposta.
         </p>
       </div>
+    </section>
 
-      <div class="bento-features">
-        <article class="bento-item-big reveal-on-scroll">
-          <span style="font-size:0.75rem;font-weight:700;color:#2563eb;text-transform:uppercase;letter-spacing:0.06em;">Captação Inteligente</span>
-          <h3 style="font-family:var(--font-display);font-size:1.6rem;font-weight:700;color:#0f172a;margin:0.6rem 0 0.8rem;">
-            Motor Conversacional de Matrículas
-          </h3>
-          <p style="color:#475569;line-height:1.6;font-size:0.95rem;margin-bottom:1.5rem;">
-            Formulários de contato tradicionais convertem menos de 2%. Nosso assistente interativo dialógico simula conversa em tempo real, valida o nome do interessado, formata o WhatsApp e persiste o contato instantaneamente no sistema para a recepção fechar a matrícula.
+    <!-- 7. O QUE ACONTECE DEPOIS -->
+    <section class="lp-section lp-reveal" id="como-funciona">
+      <div class="lp-container">
+        <div class="lp-section-head">
+          <span class="lp-section-kicker"><span class="lp-kicker-num">5</span> O que acontece depois</span>
+          <h2 class="lp-h2">Do seu contato à proposta com três números abertos</h2>
+          <p class="lp-section-lead">
+            Sem contato automático e sem surpresa: veja o que acontece com os dados que você envia.
           </p>
-          <button type="button" class="btn-secondary-action" data-open-demo-chat>
-            Atendimento com Consultor
-          </button>
-        </article>
+        </div>
 
-        <article id="engenharia" class="bento-item-side reveal-on-scroll" style="transition-delay: 0.15s;">
-          <span style="font-size:0.75rem;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.06em;">Soberania de Infraestrutura</span>
-          <h3 style="font-family:var(--font-display);font-size:1.4rem;font-weight:700;color:#0f172a;margin:0.6rem 0 0.8rem;">
-            Zero Dependências & Banco Atômico
-          </h3>
-          <p style="color:#475569;line-height:1.6;font-size:0.92rem;margin-bottom:1rem;">
-            Construído em Node.js nativo sem pacotes externos vulneráveis. Roda com menos de 30MB de memória e transações atômicas, garantindo que duas reservas nunca colidam.
+        <div class="lp-steps-grid">
+          <article class="lp-card lp-step-card">
+            <span class="lp-step-num">1</span>
+            <h3 class="lp-h3">Registro no funil de atendimento</h3>
+            <p class="lp-card-text">
+              Seus dados ficam registrados no funil de atendimento da FitGesty. Nenhum contato é feito automaticamente.
+            </p>
+          </article>
+
+          <article class="lp-card lp-step-card">
+            <span class="lp-step-num">2</span>
+            <h3 class="lp-h3">Análise do cadastro</h3>
+            <p class="lp-card-text">
+              Nossa equipe acompanha os cadastros no painel de leads.
+            </p>
+          </article>
+
+          <article class="lp-card lp-step-card">
+            <span class="lp-step-num">3</span>
+            <h3 class="lp-h3">Valores abertos quando você pedir</h3>
+            <p class="lp-card-text">
+              A proposta mostra implantação, mensalidade e condições, sem letras miúdas.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. ATENDIMENTO & AGENDAMENTO (#consultor) -->
+    <section class="lp-section lp-section-alt lp-consultor-section lp-reveal" id="consultor">
+      <div class="lp-container lp-consultor-grid">
+        <div class="lp-consultor-copy">
+          <span class="lp-section-kicker"><span class="lp-kicker-num">6</span> Atendimento e demonstração</span>
+          <h2 class="lp-h2">Conte o momento da sua academia</h2>
+          <p class="lp-section-lead">
+            Este assistente automático faz algumas perguntas rápidas (contato, tamanho da operação, modalidades e objetivo) e registra suas respostas no funil de atendimento da FitGesty. Nenhum contato é feito automaticamente.
           </p>
-          <div style="font-family:var(--font-mono);font-size:0.8rem;color:#2563eb;background:#f1f5f9;padding:0.6rem 0.8rem;border-radius:6px;border:1px solid #e2e8f0;">
-            $ 0 custos ocultos de licença de SGBD
+          <p class="lp-section-lead">
+            Procurando academia para treinar? Escolha "Quero treinar em uma academia" no chat.
+          </p>
+
+          <div class="lp-consultor-notes">
+            <p><strong>Prefere conversar antes de agendar?</strong> Escolha abaixo.</p>
+            <div class="lp-consultor-switches">
+              <button type="button" class="lp-btn lp-btn-primary lp-focus-ring" data-cta-context="demonstracao">
+                Agendar demonstração grátis
+              </button>
+              <button type="button" class="lp-btn lp-btn-secondary lp-focus-ring" data-cta-context="consultor">
+                Atendimento com Consultor
+              </button>
+            </div>
           </div>
-        </article>
+        </div>
+
+        <div class="lp-consultor-mount-wrap">
+          <div id="consultor-chat"></div>
+        </div>
       </div>
     </section>
   </main>
 
-  <!-- FOOTER MINIMALISTA -->
-  <footer class="minimal-footer">
-    <div class="footer-inner">
-      <div class="footer-text">
-        <strong>FitGesty — Sistema Corporativo de Gestão e Rentabilidade para Academias</strong>
-      </div>
-      <div style="display:flex;gap:0.65rem;align-items:center;">
-        <a href="/login.html" class="btn-secondary-action" style="font-size:0.85rem;padding:0.6rem 1.1rem;">
-          Entrar na Conta
+  <!-- 9. RODAPÉ -->
+  <footer class="lp-footer">
+    <div class="lp-container lp-footer-grid">
+      <div class="lp-footer-brand">
+        <a href="#topo" class="lp-brand lp-focus-ring">
+          <span class="lp-brand-mark" aria-hidden="true">
+            <img src="assets/icon-128.png" alt="" width="24" height="24">
+          </span>
+          <span class="lp-brand-wordmark">Fit<span>Gesty</span></span>
         </a>
-        <button type="button" class="btn-primary-action" onclick="entrarModoDemo()" style="font-size:0.85rem;padding:0.6rem 1.1rem;border:none;cursor:pointer;">
-          Testar Sistema Gratuito!
-        </button>
+        <p class="lp-footer-desc">
+          Sistema de gestão operacional, controle de acesso e retenção para academias.
+        </p>
       </div>
+
+      <div class="lp-footer-links">
+        <a href="#problema" class="lp-focus-ring">O Problema</a>
+        <a href="#solucao" class="lp-focus-ring">A Solução</a>
+        <a href="#produto" class="lp-focus-ring">Produto</a>
+        <a href="#planos" class="lp-focus-ring">Planos</a>
+        <a href="/login.html" class="lp-focus-ring">Já sou aluno • Entrar</a>
+        <a href="/privacidade.html" class="lp-focus-ring">Privacidade e seus dados (LGPD)</a>
+      </div>
+
+      <p class="lp-footer-lgpd">
+        <strong>Privacidade e LGPD:</strong> se você é dono de academia, seus dados são usados só para registrar seu interesse no funil de atendimento da FitGesty. Se você procura uma academia, seus dados são enviados à academia que você escolheu e à equipe da plataforma FitGesty, que opera o serviço e pode consultá-los e excluí-los. Não vendemos dados nem os compartilhamos para fins publicitários. Se você não virar cliente, guardamos seus dados por até 12 meses e depois os excluímos. Para ver, corrigir ou excluir seus dados, use o link “Privacidade e seus dados (LGPD)” acima e preencha o pedido na página própria.
+      </p>
     </div>
   </footer>
 
-  <!-- SCRIPT DE REVEAL AO SCROLL, MODO DEMO & INTEGRAÇÃO LEAD-BOT -->
-  <script>
-    function entrarModoDemo() {
-      localStorage.setItem('fit_token', 'demo_token_fitgesty');
-      localStorage.setItem('fit_role', 'admin');
-      localStorage.setItem('fit_is_demo', 'true');
-      localStorage.setItem('fit_academy_id', 'demo_academy');
-      localStorage.setItem('fit_academy_name', 'Academia Demonstração');
-      window.location.href = '/admin.html';
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-          }
-        });
-      }, {
-        threshold: 0.12,
-        rootMargin: '0px 0px -40px 0px'
-      });
-
-      document.querySelectorAll('.reveal-on-scroll').forEach(el => observer.observe(el));
-    });
-  </script>
-  <script src="lead-bot.js"></script>
-  <!-- Botão Flutuante do Consultor Virtual FitGesty -->
-  <button type="button" data-open-demo-chat aria-label="Falar com Consultor FitGesty"
-    style="position:fixed;bottom:20px;right:20px;z-index:9990;padding:0.85rem 1.25rem;border-radius:999px;border:none;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;font-weight:700;font-size:0.9rem;box-shadow:0 8px 24px rgba(249,115,22,0.45);cursor:pointer;display:flex;align-items:center;gap:0.5rem;">
-     Consultor Online
-  </button>
+  <script src="lead-bot-aluno.js" defer></script>
+  <script src="lead-bot.js" defer></script>
+  <script src="landing.js" defer></script>
+  <script src="lp-parallax.js" defer></script>
 </body>
 </html>

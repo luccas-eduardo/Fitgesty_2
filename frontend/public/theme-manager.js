@@ -28,6 +28,7 @@
     const highContrast = localStorage.getItem(CONTRAST_KEY) === 'true';
     const largeFont = localStorage.getItem(FONT_KEY) === 'true';
 
+    document.documentElement.classList.toggle('large-font', largeFont);
     document.body.classList.toggle('high-contrast', highContrast);
     document.body.classList.toggle('large-font', largeFont);
 
@@ -39,7 +40,7 @@
 
     const fBtn = document.getElementById('fontButton');
     if (fBtn) {
-      fBtn.textContent = largeFont ? 'A- Fonte Normal' : 'A+ Fonte Maior';
+      fBtn.textContent = largeFont ? 'A- Fonte normal' : 'A+ Fonte maior';
       fBtn.setAttribute('aria-pressed', largeFont ? 'true' : 'false');
     }
   }
