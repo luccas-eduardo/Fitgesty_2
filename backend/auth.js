@@ -8,12 +8,36 @@
 const crypto = require('node:crypto');
 
 // Sem segredo padrão no código: quem lê o repositório conseguiria forjar tokens de superadmin.
-// Se JWT_SECRET não estiver definido, gera um segredo aleatório por processo (sessões caem ao reiniciar).
-const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(48).toString('hex');
-if (!process.env.JWT_SECRET && process.env.NODE_ENV !== 'test') {
-  console.warn('[SEGURANÇA] JWT_SECRET não definido. Configure essa variável de ambiente em produção.');
+// - Produção (NODE_ENV=production) SEM JWT_SECRET: o servidor recusa iniciar (um segredo aleatório
+//   por processo derrubaria todas as sessões a cada reinício e mascararia a falta de configuração).
+// - Desenvolvimento/teste: segredo aleatório por processo, com aviso (sessões caem ao reiniciar).
+function resolveJwtSecret(env = process.env) {
+  // Mantém o valor exatamente como configurado (não faz trim) para não invalidar tokens já emitidos.
+  if (typeof env.JWT_SECRET === 'string' && env.JWT_SECRET.trim()) return env.JWT_SECRET;
+  if (env.NODE_ENV === 'production') {
+    throw new Error(
+      '[SEGURANÇA] JWT_SECRET não definido em NODE_ENV=production. ' +
+      'Defina a variável de ambiente JWT_SECRET (string aleatória com 32+ caracteres) e reinicie o servidor.'
+    );
+  }
+  if (env.NODE_ENV !== 'test') {
+    console.warn('[SEGURANÇA] JWT_SECRET não definido: usando segredo aleatório deste processo (somente desenvolvimento).');
+  }
+  return crypto.randomBytes(48).toString('hex');
 }
+
+const JWT_SECRET = resolveJwtSecret();
 const DEFAULT_EXP_SECONDS = 24 * 60 * 60; // 24 horas
+
+// ── REVOGAÇÃO DE TOKENS (logout real) ─────────────────────────────────────
+// Denylist em memória: jti -> exp (segundos). A entrada some quando o token expiraria de qualquer forma.
+// Limitação conhecida: some ao reiniciar o processo e não é compartilhada entre instâncias.
+const revokedJti = new Map();
+
+function purgeRevoked(nowSec = Math.floor(Date.now() / 1000)) {
+  for (const [jti, exp] of revokedJti) if (exp <= nowSec) revokedJti.delete(jti);
+}
+setInterval(purgeRevoked, 5 * 60 * 1000).unref();
 
 function base64UrlEncode(str) {
   return Buffer.from(str)
@@ -44,7 +68,8 @@ function sign(headerStr, payloadStr, secret = JWT_SECRET) {
 function generateToken(payload, expiresInSeconds = DEFAULT_EXP_SECONDS) {
   const header = { alg: 'HS256', typ: 'JWT' };
   const exp = Math.floor(Date.now() / 1000) + expiresInSeconds;
-  const fullPayload = { ...payload, exp };
+  // jti único por token: permite revogá-lo no logout sem invalidar as demais sessões do usuário.
+  const fullPayload = { ...payload, jti: crypto.randomUUID(), exp };
 
   const encodedHeader = base64UrlEncode(JSON.stringify(header));
   const encodedPayload = base64UrlEncode(JSON.stringify(fullPayload));
@@ -74,14 +99,27 @@ function verifyToken(token, secret = JWT_SECRET) {
     if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
       return null; // Token expirado
     }
+    if (payload.jti && revokedJti.has(payload.jti)) {
+      return null; // Token revogado (logout)
+    }
     return payload;
   } catch {
     return null;
   }
 }
 
+// Revoga o token (assinatura válida exigida). Devolve true se passou a constar na denylist.
+function revokeToken(token) {
+  const payload = verifyToken(token);
+  if (!payload || !payload.jti) return false;
+  revokedJti.set(payload.jti, payload.exp || Math.floor(Date.now() / 1000) + DEFAULT_EXP_SECONDS);
+  return true;
+}
+
 module.exports = {
   generateToken,
   verifyToken,
+  revokeToken,
+  resolveJwtSecret,
   JWT_SECRET
 };
