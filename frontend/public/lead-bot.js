@@ -186,7 +186,7 @@
       var header = el('div', 'chat-header');
       var avatarWrap = el('div', 'chat-avatar-wrapper');
       var avatarImg = el('img', 'chat-avatar');
-      avatarImg.src = 'assets/icon.png';
+      avatarImg.src = 'assets/icon-128.png';
       avatarImg.alt = 'FitGesty';
       avatarWrap.appendChild(avatarImg);
 

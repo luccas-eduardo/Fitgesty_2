@@ -7,7 +7,7 @@
   'use strict';
 
   var PERIODOS = ['Manhã', 'Tarde', 'Noite'];
-  var LGPD_ALUNO = 'Seus dados serão registrados somente no funil da academia escolhida. Você pode pedir a exclusão a qualquer momento. Se você não se matricular, guardamos por até 12 meses.';
+  var LGPD_ALUNO = 'Seus dados serão enviados à academia escolhida e à equipe da plataforma FitGesty, que opera o serviço e pode consultá-los e excluí-los. Você pode pedir a exclusão a qualquer momento. Se você não se matricular, guardamos por até 12 meses.';
   var ALUNO_STEP_META = [
     ['nome', 'Nome completo'], ['whatsapp', 'WhatsApp'], ['email', 'E-mail'],
     ['cidade', 'Cidade'], ['academia', 'Academia'], ['modalidades', 'Modalidades'],
