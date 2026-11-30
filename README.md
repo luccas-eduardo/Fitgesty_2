@@ -21,7 +21,7 @@
 * 🎨 **Preset Fitness OLED High-Energy & Zero AI Slop:** Interface de alto padrão inspirada em referências mundiais (Whoop, Strava e Apple Fitness), com paleta Deep Charcoal (`#09090b`), acentos Neon Lime (`#84cc16`), Ember Strain (`#f97316`) e Laser Cyan (`#06b6d4`), erradicando passivos estéticos datados.
 * ⭕ **Activity Metric Rings & Gamificação de Atleta:** Portal do aluno com anéis concêntricos vetoriais em SVG (Move/Calorias, Exercício e Hidratação), Level Shield ("⚡ Nível 14 • Atleta Pro"), XP Bar com *shimmer* dinâmico e checklist tátil de treinos diários com persistência local.
 * ⚡ **Dashboard Bento Grid com Command Palette (`Cmd+K`):** Painel administrativo modular assimétrico com Sparkline SVG vetorial de alunos ativos, status dot pulsante, heatmap semanal de ocupação por catraca e atalhos rápidos de teclado.
-* 🛡️ **Persistência Relacional ACID & Concorrência:** Armazenamento em **SQLite em modo WAL (`PRAGMA journal_mode = WAL`)** com isolamento transacional estrito (`BEGIN IMMEDIATE`) para reservas de salas e espaços, eliminando race conditions e double-spend de vagas.
+* 🛡️ **Persistência Relacional ACID & Concorrência:** Armazenamento em **SQLite em modo WAL (`PRAGMA journal_mode = WAL`)** com isolamento transacional estrito (`BEGIN IMMEDIATE`), eliminando race conditions.
 * 🔒 **Segurança Reforçada (OWASP Hardening):** Tokens JWT nativos (HMAC-SHA256) com tempo de expiração (`exp`), mitigação completa de Cross-Site Scripting (XSS) com sanitização de output (`escapeHtml`), e headers de proteção de sessão.
 * ♿ **Acessibilidade Universal (WCAG 2.1 AA):** Alternância instantânea para modo de Alto Contraste (preto/amarelo com taxa de contraste $\ge 7:1$), ampliação tipográfica dinâmica e marcação semântica assistiva com atributos ARIA.
 * 🧪 **Suíte de Testes Automatizados TDD (Node.js Test Runner):** 32 testes unitários e de integração cobrindo os 3 cenários obrigatórios (Happy Path, Edge Case, Error Path) com 100% de aprovação.
@@ -90,6 +90,41 @@ node --test --experimental-test-coverage
 npm run sync
 ```
 
+### 5. Rodando localmente sem Supabase
+
+Sem as chaves `SUPABASE_URL`/`SUPABASE_KEY`, use o **banco local simulado**: ele emula a API REST do Supabase usada pelo backend e grava tudo em `backend/db.json` (ignorado pelo Git).
+
+```bash
+npm run seed:local   # apaga e recria o backend/db.json com dados de demonstração
+npm run dev:local    # sobe o servidor em http://localhost:3000 usando o banco local
+```
+
+| Perfil | E-mail | Senha |
+| :--- | :--- | :--- |
+| Superadmin | `mestre@demo.com` | `12345` |
+| Admin (Academia Demo) | `dono@demo.com` | `12345` |
+| Aluno | `aluno@demo.com` | `12345` |
+
+Para usar outro arquivo, defina `FITGESTY_LOCAL_DB_PATH`. O modo local é só para desenvolvimento: não use em produção.
+
+---
+
+## 🛡️ Segurança: sessão, cabeçalhos e variáveis de ambiente
+
+- **Sessão por aba:** o token JWT fica só em `sessionStorage` (cada aba tem a sua; fechar a aba encerra). A API autentica **somente** por `Authorization: Bearer`; o cookie `fit_session` (de sessão, `HttpOnly`, `SameSite=Lax`, `Secure` em produção) serve apenas ao portão das páginas HTML. As páginas protegidas ficam ocultas até `/api/auth/me` confirmar o perfil.
+- **Logout real:** `POST /api/logout` revoga o token (denylist em memória por `jti`) e limpa o cookie. A denylist some ao reiniciar o processo.
+- **Multi-tenant:** `academyId`/`memberId` vêm sempre do token, nunca do corpo ou da URL.
+- **Rate limit (em memória, por processo):** login 5 falhas/15 min por IP+e-mail (e 30/15 min por IP) e `/api/leads/capturar` 10/10 min por IP; resposta `429` com `Retry-After`.
+- **Cabeçalhos:** CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` e `no-store` em páginas e API. Sem CORS por padrão (mesma origem).
+
+| Variável | Efeito |
+| :--- | :--- |
+| `JWT_SECRET` | **Obrigatória em `NODE_ENV=production`** (o servidor recusa iniciar sem ela). Em desenvolvimento, sem ela, gera um segredo aleatório por processo. |
+| `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` | Login mestre. Em produção, sem as duas, o login mestre padrão **não** é criado. |
+| `ALLOWED_ORIGINS` | Lista separada por vírgula de origens liberadas para CORS (ex.: `https://app.exemplo.com`). Vazio = mesma origem. |
+| `TRUST_PROXY` | Número de proxies confiáveis na frente (ex.: `1` no Render). Só assim `X-Forwarded-For` é usado para o IP do rate limit. |
+| `ALLOW_DEMO_LOGIN` | `1` reabre o login de demonstração por API (`demoRole`). Desligado por padrão. |
+
 ---
 
 ## 🔑 Credenciais de Acesso (Demonstração)
@@ -97,7 +132,7 @@ npm run sync
 | Perfil | Usuário | Senha | Painel de Destino | Principais Recursos |
 | :--- | :--- | :--- | :--- | :--- |
 | **Administrador** | `admin` | `x` | `admin.html` | Bento Grid, Sparklines SVG, Heatmap de ocupação, Command Palette (`Cmd+K`), pipeline de leads e cadastros. |
-| **Funcionário** | `funcionario` | `x` | `funcionario.html` | Reserva de salas e espaços, atualização de status de tarefas e avisos. |
+| **Funcionário** | `funcionario` | `x` | `funcionario.html` | Consulta de salas e espaços, atualização de status de tarefas e avisos. |
 | **Aluno** | `aluno` | `x` | `aluno.html` | Activity Metric Rings (Apple Fitness style), Level Badge & XP Bar, checklist tátil e mural. |
 
 ---
@@ -118,7 +153,6 @@ GET    /api/resources              # Inventário de equipamentos e salas
 POST   /api/resources              # Cadastro de recurso patrimonial
 PUT    /api/resources/:id          # Atualização de status e disponibilidade
 DELETE /api/resources/:id          # Baixa de equipamento/espaço
-POST   /api/resources/:id/reserve  # Reserva atômica de vaga (Hermes Transact Guard)
 POST   /api/resources/:id/release  # Liberação atômica de vaga
 GET    /api/tasks                  # Consulta de tarefas operacionais
 POST   /api/tasks                  # Criação e atribuição de tarefa
