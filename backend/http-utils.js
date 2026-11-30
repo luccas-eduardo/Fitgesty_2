@@ -53,6 +53,13 @@ function send(res, status, payload, headers = {}, req = null) {
   res.end(body);
 }
 
+// Erro de banco/serviço: o cliente recebe mensagem genérica; o detalhe fica só no log do servidor.
+const MSG_OPERACAO_FALHOU = 'Não foi possível concluir a operação.';
+function sendOperationError(res, status, err, req = null, contexto = 'operação') {
+  console.error(`[${contexto}] falha:`, String(err && err.message || err).slice(0, 300));
+  return send(res, status, { error: MSG_OPERACAO_FALHOU }, {}, req);
+}
+
 function escapeHtml(str) {
   if (typeof str !== 'string') return str;
   return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
@@ -123,6 +130,37 @@ function getSession(req) {
   return token ? auth.verifyToken(token) : null;
 }
 
+// Revalida o status da academia a cada requisição autenticada (o JWT vale 24 h; a suspensão precisa
+// valer já). Consulta o banco com cache curto em memória para não pesar em cada chamada.
+const ACADEMY_STATUS_TTL_MS = 30_000;
+const ACADEMY_CACHE_MAX = 500;
+const academyStatusCache = new Map();
+
+function clearAcademyStatusCache() {
+  academyStatusCache.clear();
+}
+
+// Retorna { ok: true } ou { ok: false, status: 403, error: 'Academia suspensa' }.
+// Superadmin, demonstração e sessão sem academia passam sem consulta.
+async function checkAcademyActive(session, { now = Date.now, db = require('./db') } = {}) {
+  if (!session || session.role === 'superadmin' || session.isDemo === true || !session.academyId) {
+    return { ok: true };
+  }
+  const key = String(session.academyId);
+  const t = now();
+  const hit = academyStatusCache.get(key);
+  let ativa;
+  if (hit && hit.exp > t) {
+    ativa = hit.ativa;
+  } else {
+    const academy = await db.getAcademyById(key);
+    ativa = !!academy && academy.status === 'Ativa';
+    if (academyStatusCache.size >= ACADEMY_CACHE_MAX) academyStatusCache.delete(academyStatusCache.keys().next().value);
+    academyStatusCache.set(key, { ativa, exp: t + ACADEMY_STATUS_TTL_MS });
+  }
+  return ativa ? { ok: true } : { ok: false, status: STATUS.FORBIDDEN, error: 'Academia suspensa' };
+}
+
 function getRedirectForRole(role) {
   if (role === 'superadmin') return '/superadmin.html';
   if (role === 'admin') return '/admin.html';
@@ -141,11 +179,15 @@ module.exports = {
   STATUS,
   HttpError,
   send,
+  sendOperationError,
+  MSG_OPERACAO_FALHOU,
   escapeHtml,
   parseBody,
   getBrowserSession,
   getBearerToken,
   getSession,
+  checkAcademyActive,
+  clearAcademyStatusCache,
   getRedirectForRole,
   safeEqual
 };

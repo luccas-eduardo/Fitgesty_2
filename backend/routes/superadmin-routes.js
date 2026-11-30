@@ -9,10 +9,11 @@
 
 const db = require('../db');
 const { LEAD_STATUSES, normalizeOptionalPhone, validateCityState } = require('../captacao-validation');
-const { STATUS, send, parseBody } = require('../http-utils');
+const { STATUS, send, sendOperationError, parseBody } = require('../http-utils');
 const { validatePlanos, validateDespesas } = require('../plataforma-validation');
 const { PRIVACIDADE_STATUS } = require('../privacidade-validation');
 
+const SENHA_MINIMA = 6;
 const ACADEMY_STATUSES = ['Ativa', 'Suspensa'];
 const ACADEMY_PLANS = ['Starter', 'Pro', 'Enterprise'];
 const PLANOS_SAAS_PADRAO = [
@@ -42,6 +43,10 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
       send(res, STATUS.BAD_REQUEST, { error: 'Preencha nome da academia, proprietário, e-mail e senha.' }, {}, req);
       return true;
     }
+    if (String(password).trim().length < SENHA_MINIMA) {
+      send(res, STATUS.BAD_REQUEST, { error: `A senha deve ter ao menos ${SENHA_MINIMA} caracteres.` }, {}, req);
+      return true;
+    }
     const cleanEmail = String(ownerEmail).trim().toLowerCase();
     const emailValido = /^[^\s@<>()[\]\\,;:"'%*]+@[^\s@<>()[\]\\,;:"'%*_]+\.[^\s@]{2,}$/.test(cleanEmail)
       && !/^_|_$|_@/.test(cleanEmail);
@@ -69,7 +74,7 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
       if (err.statusCode === 409) {
         send(res, STATUS.CONFLICT, { error: err.message }, {}, req);
       } else {
-        send(res, STATUS.SERVER_ERROR, { error: err.message }, {}, req);
+        sendOperationError(res, STATUS.SERVER_ERROR, err, req, 'superadmin/academias');
       }
     }
     return true;
@@ -136,11 +141,28 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
       send(res, STATUS.BAD_REQUEST, { error: 'Informe academia, e-mail e nova senha.' }, {}, req);
       return true;
     }
+    if (String(password).trim().length < SENHA_MINIMA) {
+      send(res, STATUS.BAD_REQUEST, { error: `A senha deve ter ao menos ${SENHA_MINIMA} caracteres.` }, {}, req);
+      return true;
+    }
     try {
+      // Evita admin órfão: a academia precisa existir.
+      const academia = await db.getAcademyById(academyId);
+      if (!academia) {
+        send(res, STATUS.NOT_FOUND, { error: 'Academia não encontrada.' }, {}, req);
+        return true;
+      }
       const admin = await db.upsertAcademyAdmin({ academyId, name: name || 'Gestor', email, password });
-      send(res, STATUS.OK, admin, {}, req);
+      // Nunca devolve a linha crua: o hash de senha não sai do servidor.
+      send(res, STATUS.OK, {
+        id: admin.id,
+        name: admin.name,
+        email: admin.email,
+        role: admin.role,
+        academyId: admin.academy_id || admin.academyId || academyId
+      }, {}, req);
     } catch (err) {
-      send(res, STATUS.SERVER_ERROR, { error: err.message }, {}, req);
+      sendOperationError(res, STATUS.SERVER_ERROR, err, req, 'superadmin/admins');
     }
     return true;
   }

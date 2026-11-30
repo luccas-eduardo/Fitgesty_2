@@ -16,6 +16,7 @@ const presenca = require('./db-presenca');
 const financeiro = require('./db-financeiro');
 const treinos = require('./db-treinos');
 const leads = require('./db-leads');
+const lgpd = require('./db-lgpd');
 
 const {
   isPlanoVencido, temEntradaAberta, registrarEntradaApp, registrarPresencaBiometrica,
@@ -23,8 +24,10 @@ const {
 } = presenca;
 const {
   normalizarPlanos, listarDespesas, inserirDespesa, excluirDespesa, getFinanceiroResumo,
-  salvarFinanceiroConfig, calcularVencimentoAluno, getPerfilAluno, updatePerfilAluno
+  salvarFinanceiroConfig, calcularVencimentoAluno, getPerfilAluno
 } = financeiro;
+const { deleteAcademy, deleteMember, exigirConsentimentoAcessibilidade } = lgpd;
+const updatePerfilAluno = lgpd.comConsentimentoAcessibilidade(financeiro.updatePerfilAluno);
 const {
   registrarTreino, getTreinosAluno, getTreinosAcademia, getResumoAluno,
   getFichasAluno, salvarFichasAluno
@@ -250,25 +253,6 @@ async function updateAcademyStatus(id, status) {
   return updateAcademy(id, { status });
 }
 
-async function deleteAcademy(id) {
-  try {
-    await sbFetch('users', { method: 'DELETE', query: `academy_id=eq.${encodeURIComponent(id)}` });
-    await sbFetch('members', { method: 'DELETE', query: `academy_id=eq.${encodeURIComponent(id)}` });
-    await orFallback(sbFetch('despesas', { method: 'DELETE', query: `academy_id=eq.${encodeURIComponent(id)}` }), null);
-    await orFallback(sbFetch('equipamentos', { method: 'DELETE', query: `academy_id=eq.${encodeURIComponent(id)}` }), null);
-    await orFallback(sbFetch('reservas_equipamentos', { method: 'DELETE', query: `academy_id=eq.${encodeURIComponent(id)}` }), null);
-    await orFallback(sbFetch('financeiro_config', { method: 'DELETE', query: `academy_id=eq.${encodeURIComponent(id)}` }), null);
-    await orFallback(sbFetch('treinos', { method: 'DELETE', query: `academy_id=eq.${encodeURIComponent(id)}` }), null);
-    await orFallback(sbFetch('acessos', { method: 'DELETE', query: `academy_id=eq.${encodeURIComponent(id)}` }), null);
-    await orFallback(sbFetch('leads_alunos', { method: 'DELETE', query: `academy_id=eq.${encodeURIComponent(id)}` }), null);
-    await sbFetch('announcements', { method: 'DELETE', query: `academy_id=eq.${encodeURIComponent(id)}` });
-    await sbFetch('academies', { method: 'DELETE', query: `id=eq.${encodeURIComponent(id)}` });
-  } catch (err) {
-    if (!isInvalidUuid(err)) throw err;
-  }
-  return { id };
-}
-
 // ── USUÁRIOS & BIOMETRIA ──────────────────────────────────────────────────
 async function getUserByEmail(email) {
   const clean = encodeURIComponent(String(email).trim().toLowerCase());
@@ -290,11 +274,16 @@ async function getUserById(id) {
 // ── MEMBERS (ISOLADOS POR ACADEMIA + CRIAÇÃO DE ACESSO DO ALUNO) ──────────
 
 
+const SENHA_MIN = 6;
+
 async function insertMemberWithLogin(academyId, data) {
   const cleanEmail = String(data.email).trim().toLowerCase();
+  const senha = String(data.password || '').trim();
+  if (senha && senha.length < SENHA_MIN) throw erroValidacao(`A senha do aluno deve ter no mínimo ${SENHA_MIN} caracteres.`);
+  exigirConsentimentoAcessibilidade(data.accessibilityNeeds, data.accessibilityConsent);
 
   const dup = await sbFetch('members', {
-    query: `academy_id=eq.${encodeURIComponent(academyId)}&email=ilike.${encodeURIComponent(cleanEmail)}&limit=1`,
+    query: `academy_id=eq.${encodeURIComponent(academyId)}&email=eq.${encodeURIComponent(cleanEmail)}&limit=1`,
     single: true
   });
   if (dup) {
@@ -318,14 +307,14 @@ async function insertMemberWithLogin(academyId, data) {
       plan: data.plan || 'Mensal',
       plan_end_date: data.planEndDate || null,
       status: data.status || 'Ativo',
-      accessibility_needs: data.accessibilityNeeds || 'Nenhuma informada',
+      accessibility_needs: String(data.accessibilityNeeds || '').trim().slice(0, 200) || 'Nenhuma informada',
       created_at: now
     }
   });
 
-  if (data.password && String(data.password).trim().length >= 4) {
+  if (senha) {
     const existingInAcademy = await sbFetch('users', {
-      query: `academy_id=eq.${encodeURIComponent(academyId)}&email=ilike.${encodeURIComponent(cleanEmail)}&role=eq.aluno&limit=1`,
+      query: `academy_id=eq.${encodeURIComponent(academyId)}&email=eq.${encodeURIComponent(cleanEmail)}&role=eq.aluno&limit=1`,
       single: true
     });
     if (!existingInAcademy) {
@@ -336,7 +325,7 @@ async function insertMemberWithLogin(academyId, data) {
           id: crypto.randomUUID(),
           name: data.name,
           email: cleanEmail,
-          password_hash: hashPassword(data.password),
+          password_hash: hashPassword(senha),
           role: 'aluno',
           academy_id: academyId,
           member_id: memberId,
@@ -371,7 +360,7 @@ async function updateMember(id, data) {
     if (!EMAIL_MEMBER_RE.test(cleanEmail)) throw erroValidacao('Informe um e-mail válido.');
     if (cleanEmail !== String(existing.email || '').trim().toLowerCase()) {
       const dupMember = await sbFetch('members', {
-        query: `academy_id=eq.${encodeURIComponent(existing.academyId)}&email=ilike.${encodeURIComponent(cleanEmail)}&limit=1`,
+        query: `academy_id=eq.${encodeURIComponent(existing.academyId)}&email=eq.${encodeURIComponent(cleanEmail)}&limit=1`,
         single: true
       });
       if (dupMember && String(dupMember.id) !== String(id)) {
@@ -385,7 +374,9 @@ async function updateMember(id, data) {
       userPatch.email = cleanEmail;
     }
   }
-  if (data.phone !== undefined) {
+  // Telefone é opcional no cadastro: "" num aluno que nunca teve telefone não muda nada.
+  const foneVazioSemFone = data.phone !== undefined && !String(data.phone ?? '').trim() && !String(existing.phone || '').trim();
+  if (data.phone !== undefined && !foneVazioSemFone) {
     const tel = normalizeOptionalPhone(String(data.phone ?? ''), 'Telefone / WhatsApp');
     if (tel.error || !tel.value) {
       throw erroValidacao(tel.error || 'Informe um telefone/WhatsApp válido com DDD (10 ou 11 dígitos).');
@@ -393,6 +384,7 @@ async function updateMember(id, data) {
     patch.phone = tel.value;
   }
   if (data.accessibilityNeeds !== undefined) {
+    exigirConsentimentoAcessibilidade(data.accessibilityNeeds, data.accessibilityConsent);
     patch.accessibility_needs = String(data.accessibilityNeeds || '').trim().slice(0, 200) || 'Nenhuma informada';
   }
   if (data.status !== undefined) {
@@ -417,8 +409,8 @@ async function updateMember(id, data) {
 
   if (data.password !== undefined && String(data.password) !== '') {
     const cleanPass = String(data.password).trim();
-    if (cleanPass.length < 6) {
-      throw erroValidacao('A nova senha deve ter no mínimo 6 caracteres.');
+    if (cleanPass.length < SENHA_MIN) {
+      throw erroValidacao(`A nova senha deve ter no mínimo ${SENHA_MIN} caracteres.`);
     }
     userPatch.password_hash = hashPassword(cleanPass);
   }
@@ -464,14 +456,6 @@ async function updateMember(id, data) {
     }
     throw err;
   }
-}
-
-async function deleteMember(id) {
-  await orFallback(sbFetch('treinos', { method: 'DELETE', query: `aluno_id=eq.${encodeURIComponent(id)}` }), null);
-  await orFallback(sbFetch('acessos', { method: 'DELETE', query: `aluno_id=eq.${encodeURIComponent(id)}` }), null);
-  await sbFetch('users', { method: 'DELETE', query: `member_id=eq.${encodeURIComponent(id)}` });
-  await sbFetch('members', { method: 'DELETE', query: `id=eq.${encodeURIComponent(id)}` });
-  return { id };
 }
 
 // ── EQUIPAMENTOS & RESERVAS (ISOLADOS POR ACADEMIA) ───────────────────────

@@ -5,6 +5,18 @@
 const { sbFetch, TZ_APP, JANELA_PRESENCA_MS, diaLocal } = require('./db-core');
 const { getMembers } = require('./db-membros');
 
+// Formatador criado uma vez (por chamada custa ~95 µs). Mesmas opções do toLocaleString antigo.
+const FMT_HORA_LOCAL = new Intl.DateTimeFormat('en-US', {
+  timeZone: TZ_APP, hour12: false,
+  year: 'numeric', month: 'numeric', day: 'numeric',
+  hour: 'numeric', minute: 'numeric', second: 'numeric'
+});
+
+function dataLocalDe(dt) {
+  if (Number.isNaN(dt.getTime())) return new Date(NaN);
+  return new Date(FMT_HORA_LOCAL.format(dt));
+}
+
 // ── PRESENÇA & CATRACA (ISOLADA POR ACADEMIA) ─────────────────────────────
 
 async function ultimaPresenca(alunoId) {
@@ -139,8 +151,7 @@ async function getEstatisticasCatraca(academyId) {
 
   for (const reg of entradas) {
     const dt = new Date(reg.data_hora);
-    const localStr = dt.toLocaleString('en-US', { timeZone: TZ_APP, hour12: false });
-    const localDt = new Date(localStr);
+    const localDt = dataLocalDe(dt);
     const dia = diasMap[localDt.getDay()];
     const hr = localDt.getHours();
 

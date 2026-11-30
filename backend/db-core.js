@@ -103,8 +103,29 @@ function tabelaAusente(nome) {
 const TZ_APP = process.env.APP_TZ || 'America/Sao_Paulo';
 const JANELA_PRESENCA_MS = 3 * 60 * 60 * 1000;
 
+// Formatador criado uma vez: criar Intl por chamada custa ~95 µs cada.
+const FMT_DIA_LOCAL = new Intl.DateTimeFormat('en-CA', { timeZone: TZ_APP });
+
 function diaLocal(iso) {
-  return new Date(iso).toLocaleDateString('en-CA', { timeZone: TZ_APP });
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Invalid Date'; // mesma saída do toLocaleDateString
+  return FMT_DIA_LOCAL.format(d);
+}
+
+// O PostgREST corta respostas em ~1000 linhas sem erro (max-rows). Busca página a página
+// (limit+offset) até a página vir menor que o tamanho pedido ou o teto de páginas.
+// Custo: 1 requisição por 1000 linhas (ex.: 3500 alunos = 4 idas). Teto: maxPaginas*pageSize linhas.
+// O banco local (LOCAL_DB) não tem offset e não trunca: uma única consulta.
+async function sbFetchPaginado(table, { query = '', pageSize = 1000, maxPaginas = 100 } = {}) {
+  if (LOCAL_DB) return (await sbFetch(table, { query })) || [];
+  const todas = [];
+  for (let pagina = 0; pagina < maxPaginas; pagina++) {
+    const q = `${query}${query ? '&' : ''}limit=${pageSize}&offset=${pagina * pageSize}`;
+    const rows = (await sbFetch(table, { query: q })) || [];
+    for (const r of rows) todas.push(r);
+    if (rows.length < pageSize) break;
+  }
+  return todas;
 }
 
 module.exports = {
@@ -116,6 +137,7 @@ module.exports = {
   hashPassword,
   verifyPassword,
   sbFetch,
+  sbFetchPaginado,
   isMissingTable,
   isInvalidUuid,
   colAusente,

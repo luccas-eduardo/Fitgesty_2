@@ -5,8 +5,13 @@
 const crypto = require('node:crypto');
 const {
   sbFetch, orFallback, colAusente, isMissingTable,
-  erroValidacao, tabelaAusente, diaLocal, JANELA_PRESENCA_MS
+  erroValidacao, tabelaAusente, TZ_APP, JANELA_PRESENCA_MS
 } = require('./db-core');
+
+// Formatador de dia criado uma vez (antes nascia um por linha). Mesma saída do
+// diaLocal de db-core: AAAA-MM-DD no fuso da academia.
+const FORMATADOR_DIA = new Intl.DateTimeFormat('en-CA', { timeZone: TZ_APP });
+const diaLocal = (iso) => FORMATADOR_DIA.format(new Date(iso));
 
 // ── TREINOS DO ALUNO ──────────────────────────────────────────────────────
 const TIPOS_TREINO = ['Musculação', 'Cardio', 'Funcional', 'Aula Coletiva', 'Alongamento'];
@@ -40,6 +45,10 @@ function dataValida(valor) {
 
 const XP_POR_EXERCICIO = 100;
 const MAX_EXERCICIOS_TREINO = 40;
+// Teto de exercícios que valem XP quando o treino não tem ficha salva no servidor.
+const MAX_EXERCICIOS_SEM_FICHA = 12;
+// Teto de XP de exercícios por aluno e por dia (15 exercícios).
+const XP_TETO_DIARIO = 1500;
 
 function sanearExerciciosTreino(lista) {
   if (!Array.isArray(lista)) return [];
@@ -55,13 +64,65 @@ function sanearExerciciosTreino(lista) {
   return out;
 }
 
+const chaveNome = (nome) => String(nome).trim().toLowerCase();
+
+// "Treino A — Peito" -> 'A'; outros tipos (Cardio, Musculação...) não têm ficha.
+function letraDaFicha(nomeTreino) {
+  const m = /^Treino ([A-D])(?![A-Za-zÀ-ÿ0-9])/.exec(nomeTreino);
+  return m ? m[1] : null;
+}
+
+// Ficha salva no servidor para a letra do treino; null se não existir ou a tabela faltar.
+async function exerciciosDaFicha(alunoId, nomeTreino) {
+  const letra = letraDaFicha(nomeTreino);
+  if (!letra) return null;
+  try {
+    const salvas = await getFichasAluno(alunoId);
+    const ficha = salvas && salvas.fichas && salvas.fichas[letra];
+    const lista = ficha && Array.isArray(ficha.exercicios) ? ficha.exercicios : null;
+    return lista && lista.length > 0 ? lista : null;
+  } catch (_) { return null; }
+}
+
+// Só vale XP o exercício que existe na ficha, uma vez cada, até o tamanho da ficha
+// (sem ficha no servidor: até MAX_EXERCICIOS_SEM_FICHA, sem repetidos).
+async function exerciciosElegiveis(alunoId, nomeTreino, enviados) {
+  const ficha = await exerciciosDaFicha(alunoId, nomeTreino);
+  const permitidos = ficha ? new Set(ficha.map(e => chaveNome(e && e.nome))) : null;
+  const teto = ficha ? ficha.length : MAX_EXERCICIOS_SEM_FICHA;
+  const vistos = new Set();
+  const out = [];
+  for (const ex of enviados) {
+    const k = chaveNome(ex.nome);
+    if (vistos.has(k) || (permitidos && !permitidos.has(k))) continue;
+    vistos.add(k);
+    out.push(ex);
+    if (out.length >= teto) break;
+  }
+  return out;
+}
+
+// XP de exercícios já concedido ao aluno no mesmo dia do treino.
+async function xpDoDia(alunoId, dataIso) {
+  const rows = await orFallback(sbFetch('treinos', {
+    query: `aluno_id=eq.${encodeURIComponent(alunoId)}&order=data_hora.desc&limit=200`
+  }), []);
+  const dia = diaLocal(dataIso);
+  return (rows || [])
+    .filter(r => diaLocal(r.data_hora) === dia)
+    .reduce((acc, r) => acc + (r.xp == null ? 0 : Number(r.xp) || 0), 0);
+}
+
 // "tipo" pode ser um dos 5 tipos OU o nome da ficha (ex.: "Treino A — Peito e Tríceps").
 async function registrarTreino({ academyId, alunoId, alunoNome, tipo, minutos, exercicios, dataHora }) {
   const nomeTreino = String(tipo || '').trim().slice(0, 80);
   if (!nomeTreino) throw erroValidacao('Informe o tipo de treino.');
   const min = Math.round(Number(minutos));
   if (!Number.isFinite(min) || min < 1 || min > 300) throw erroValidacao('Informe a duração entre 1 e 300 minutos.');
-  const exerciciosSaneados = sanearExerciciosTreino(exercicios);
+  const dataTreino = dataValida(dataHora);
+  const elegiveis = await exerciciosElegiveis(alunoId, nomeTreino, sanearExerciciosTreino(exercicios));
+  const restanteDia = Math.max(0, XP_TETO_DIARIO - await xpDoDia(alunoId, dataTreino));
+  const exerciciosSaneados = elegiveis.slice(0, Math.floor(restanteDia / XP_POR_EXERCICIO));
   const xpGanho = exerciciosSaneados.length * XP_POR_EXERCICIO;
 
   const base = {
@@ -71,7 +132,7 @@ async function registrarTreino({ academyId, alunoId, alunoNome, tipo, minutos, e
     aluno_nome: alunoNome,
     tipo: nomeTreino,
     minutos: min,
-    data_hora: dataValida(dataHora)
+    data_hora: dataTreino
   };
   let row;
   try {

@@ -25,6 +25,13 @@ function demoLoginEnabled() {
   return process.env.ALLOW_DEMO_LOGIN === '1';
 }
 
+// Hash fixo (gerado uma vez) usado só para equalizar o tempo de login de e-mails inexistentes.
+let hashFicticioCache = null;
+function hashFicticio() {
+  if (!hashFicticioCache) hashFicticioCache = db.hashPassword(require('node:crypto').randomBytes(16).toString('hex'));
+  return hashFicticioCache;
+}
+
 function tooManyRequests(res, req, retryAfterSec, message) {
   return send(res, STATUS.TOO_MANY_REQUESTS, { error: message, retryAfterSec }, { 'Retry-After': String(retryAfterSec) }, req);
 }
@@ -120,7 +127,11 @@ async function handleLogin(req, res) {
     ? await db.getUsersByEmail(cleanEmail)
     : [await db.getUserByEmail(cleanEmail)].filter(Boolean);
 
-  if (!matchingUsers.length) return loginFalhou();
+  if (!matchingUsers.length) {
+    // E-mail inexistente: gasta o mesmo custo de scrypt para não revelar o cadastro pelo tempo de resposta.
+    db.verifyPassword(cleanPassword, hashFicticio());
+    return loginFalhou();
+  }
 
   const validUsers = matchingUsers.filter(u => db.verifyPassword(cleanPassword, u.passwordHash));
   if (!validUsers.length) return loginFalhou();

@@ -16,7 +16,7 @@ const db = require('./db');
 const security = require('./security');
 const { resetRateLimits } = require('./rate-limits');
 const {
-  STATUS, HttpError, send, getBrowserSession, getSession, getRedirectForRole
+  STATUS, HttpError, send, getBrowserSession, getSession, getRedirectForRole, checkAcademyActive
 } = require('./http-utils');
 const publicRoutes = require('./routes/public-routes');
 const biometricRoutes = require('./routes/biometric-routes');
@@ -70,6 +70,8 @@ const CLEAN_ROUTES = {
   '/login': '/login.html'
 };
 
+const IMAGENS_CACHEAVEIS = new Set(['.jpg', '.jpeg', '.png', '.svg', '.webp', '.ico']);
+
 function sendStatic(res, filePath, req = null) {
   const ext = path.extname(filePath).toLowerCase();
   fs.readFile(filePath, (err, content) => {
@@ -98,6 +100,12 @@ function sendStatic(res, filePath, req = null) {
         'Content-Type': CONTENT_TYPES[ext] || 'application/octet-stream',
         'Cache-Control': 'no-cache',
         'ETag': etag
+      });
+    } else if (IMAGENS_CACHEAVEIS.has(ext)) {
+      // Imagens estáticas da landing: 1 dia de cache (HTML e JSON seguem no-store).
+      res.writeHead(STATUS.OK, {
+        'Content-Type': CONTENT_TYPES[ext] || 'application/octet-stream',
+        'Cache-Control': 'public, max-age=86400'
       });
     } else {
       res.writeHead(STATUS.OK, {
@@ -130,6 +138,10 @@ async function handleApi(req, res, url) {
   }
   ctx.session = session;
   ctx.isDemo = session.isDemo === true;
+
+  // Revalida a academia a cada requisição (cache curto): token emitido antes da suspensão não vale mais.
+  const academia = await checkAcademyActive(session);
+  if (!academia.ok) return send(res, academia.status, { error: academia.error }, {}, req);
 
   if (ctx.isDemo && session.role !== 'admin') {
     return send(res, STATUS.FORBIDDEN, { error: 'Perfil de demonstração inválido.' }, {}, req);

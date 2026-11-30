@@ -82,6 +82,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       return done(STATUS.CREATED, created);
     } catch (err) {
       if (err.statusCode === 409) return done(STATUS.CONFLICT, { error: err.message });
+      if (err.validation) return done(STATUS.BAD_REQUEST, { error: err.message });
       if (err.code === '23505' || (err.message && err.message.includes('duplicate'))) {
         return done(STATUS.BAD_REQUEST, { error: 'Já existe um aluno cadastrado com este e-mail.' });
       }
@@ -108,6 +109,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       if (payload.planEndDate !== undefined) camposPermitidos.planEndDate = payload.planEndDate;
       if (payload.status !== undefined) camposPermitidos.status = payload.status;
       if (payload.accessibilityNeeds !== undefined) camposPermitidos.accessibilityNeeds = payload.accessibilityNeeds;
+      if (payload.accessibilityConsent !== undefined) camposPermitidos.accessibilityConsent = payload.accessibilityConsent;
       if (payload.password !== undefined) camposPermitidos.password = payload.password;
       try {
         // O academy_id de um aluno é imutável (nenhuma rota o altera), então a checagem acima basta.

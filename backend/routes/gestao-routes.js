@@ -9,7 +9,7 @@
 
 const db = require('../db');
 const { LEAD_STATUSES } = require('../captacao-validation');
-const { STATUS, send, parseBody } = require('../http-utils');
+const { STATUS, send, sendOperationError, parseBody } = require('../http-utils');
 
 async function handle({ req, res, pathname, method, searchParams, session, isDemo }) {
   const done = (status, payload) => { send(res, status, payload, {}, req); return true; };
@@ -65,7 +65,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
     try {
       return done(STATUS.CREATED, await db.insertEquipamento(academyId, payload));
     } catch (err) {
-      return done(STATUS.BAD_REQUEST, { error: err.message });
+      { sendOperationError(res, STATUS.BAD_REQUEST, err, req, 'gestao'); return true; }
     }
   }
 
@@ -78,7 +78,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       // updateEquipamento filtra por id E academy_id: id de outra academia não casa nenhuma linha.
       return done(STATUS.OK, await db.updateEquipamento(academyId, equipMatch[1], payload));
     } catch (err) {
-      return done(STATUS.BAD_REQUEST, { error: err.message });
+      { sendOperationError(res, STATUS.BAD_REQUEST, err, req, 'gestao'); return true; }
     }
   }
 
@@ -133,7 +133,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
     try {
       return done(STATUS.CREATED, await db.inserirDespesa(academyId, payload));
     } catch (err) {
-      return done(STATUS.BAD_REQUEST, { error: err.message });
+      { sendOperationError(res, STATUS.BAD_REQUEST, err, req, 'gestao'); return true; }
     }
   }
 

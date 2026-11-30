@@ -2,7 +2,7 @@
   Financeiro da academia (despesas, planos, DRE, vencimento) e perfil do aluno.
 */
 
-const { sbFetch, orFallback, erroValidacao, diaLocal } = require('./db-core');
+const { sbFetch, LOCAL_DB, orFallback, erroValidacao, diaLocal } = require('./db-core');
 const { getMembers, getMemberById } = require('./db-membros');
 
 // ── DESPESAS INDIVIDUAIS POR MÊS & DRE 6 MESES REAIS ──────────────────────
@@ -86,12 +86,36 @@ function normalizarPlanos(lista, cfgLegacy = {}) {
   ];
 }
 
+// Último acesso por aluno ativo: varre ENTRADAs da mais recente para a mais antiga, em páginas
+// de 1000, e para quando todos os ativos têm um acesso ou o histórico acaba.
+// Teto: 50 páginas (50.000 acessos); quem passar disso cai no fallback (data de cadastro).
+const PAGINA_ACESSOS = 1000;
+const MAX_PAGINAS_ACESSOS = 50;
+
+async function ultimoAcessoDosAtivos(academyId, idsAtivos) {
+  const ultimo = new Map();
+  const faltam = new Set(idsAtivos);
+  if (faltam.size === 0) return ultimo;
+  const base = `academy_id=eq.${encodeURIComponent(academyId)}&tipo=eq.ENTRADA&order=data_hora.desc,id.desc`;
+  for (let pagina = 0; pagina < MAX_PAGINAS_ACESSOS && faltam.size > 0; pagina++) {
+    const q = LOCAL_DB ? base : `${base}&limit=${PAGINA_ACESSOS}&offset=${pagina * PAGINA_ACESSOS}`;
+    const rows = (await sbFetch('acessos', { query: q })) || [];
+    for (const a of rows) {
+      if (!ultimo.has(a.aluno_id)) {
+        ultimo.set(a.aluno_id, a.data_hora);
+        faltam.delete(a.aluno_id);
+      }
+    }
+    if (LOCAL_DB || rows.length < PAGINA_ACESSOS) break;
+  }
+  return ultimo;
+}
+
 async function getFinanceiroResumo(academyId) {
-  const [members, configRow, despesasList, acessos] = await Promise.all([
+  const [members, configRow, despesasList] = await Promise.all([
     getMembers(academyId),
     orFallback(sbFetch('financeiro_config', { query: `academy_id=eq.${encodeURIComponent(academyId)}&limit=1`, single: true }), null),
-    listarDespesas(academyId),
-    sbFetch('acessos', { query: `academy_id=eq.${encodeURIComponent(academyId)}&tipo=eq.ENTRADA&order=id.desc&limit=2000` })
+    listarDespesas(academyId)
   ]);
 
   const cfgLegacy = {
@@ -121,12 +145,7 @@ async function getFinanceiroResumo(academyId) {
   const inadimplenciaAtual = pendentes.reduce((acc, m) => acc + precoPorPlano(m.plan), 0);
   const ticketMedio = ativos.length > 0 ? faturamentoAtual / ativos.length : 0;
 
-  const ultimoAcessoPorAluno = new Map();
-  for (const a of (acessos || [])) {
-    if (!ultimoAcessoPorAluno.has(a.aluno_id)) {
-      ultimoAcessoPorAluno.set(a.aluno_id, a.data_hora);
-    }
-  }
+  const ultimoAcessoPorAluno = await ultimoAcessoDosAtivos(academyId, ativos.map(m => m.id));
 
   const agoraMs = Date.now();
   let churnSilencioso = 0;

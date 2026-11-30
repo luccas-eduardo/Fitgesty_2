@@ -2,7 +2,7 @@
   Leitura de alunos (members): mapeamento de linha e consultas por academia/id.
 */
 
-const { sbFetch } = require('./db-core');
+const { sbFetch, sbFetchPaginado } = require('./db-core');
 
 function mapMember(row) {
   if (!row) return null;
@@ -28,7 +28,7 @@ async function getMembers(academyId, query = '') {
     const q = encodeURIComponent(`*${queryLimpa}*`);
     filters.push(`or=(name.ilike.${q},email.ilike.${q})`);
   }
-  const rows = await sbFetch('members', { query: filters.join('&') });
+  const rows = await sbFetchPaginado('members', { query: filters.join('&') });
   return (rows || []).map(mapMember);
 }
 
