@@ -104,6 +104,16 @@ function clientIp(req, env = process.env) {
   return chain[Math.max(0, chain.length - hops)];
 }
 
+// Em produção sem TRUST_PROXY o IP visto é o do proxy da plataforma: todos os clientes dividem
+// o mesmo contador e um bloqueio por IP vira bloqueio global. Só avisa (log); não derruba o servidor.
+function warnTrustProxyAusente(env = process.env, log = console.warn) {
+  if (!isProduction(env)) return false;
+  const hops = Number.parseInt(env.TRUST_PROXY, 10);
+  if (Number.isInteger(hops) && hops >= 1) return false;
+  log('[SEGURANÇA] TRUST_PROXY ausente em produção: o IP do cliente será o do proxy e um bloqueio de login valerá para todos. Defina TRUST_PROXY=1 (Render/Heroku/Nginx único).');
+  return true;
+}
+
 // ── RATE LIMITING EM MEMÓRIA ──────────────────────────────────────────────
 // Janela fixa por chave. `now` é injetável para teste. Limitação: estado por processo (não distribuído)
 // e perdido ao reiniciar; em mais de uma instância o limite efetivo é N x max.
@@ -124,6 +134,31 @@ function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
     const t = now();
     for (const [k, e] of entries) if (e.resetAt <= t) entries.delete(k);
   }
+  // Abre espaço para uma chave nova: expiradas primeiro, depois a mais antiga NÃO bloqueada.
+  // Chave com bloqueio ativo nunca é descartada (descartá-la liberaria o atacante). Falso = sem espaço.
+  function makeRoom() {
+    sweep();
+    if (entries.size < maxKeys) return true;
+    for (const [k, e] of entries) {
+      if (e.count < max) { entries.delete(k); return true; }
+    }
+    return false;
+  }
+
+  // Cheio de chaves bloqueadas: chave nova não pode burlar o teto (fail-closed até alguma expirar).
+  // Devolve o menor resetAt quando saturado, ou null.
+  function saturado() {
+    if (entries.size < maxKeys) return null;
+    sweep();
+    if (entries.size < maxKeys) return null;
+    let menor = Infinity;
+    for (const e of entries.values()) {
+      if (e.count < max) return null;
+      if (e.resetAt < menor) menor = e.resetAt;
+    }
+    return menor;
+  }
+
   const timer = setInterval(sweep, Math.max(1000, Math.min(windowMs, 60 * 1000)));
   if (typeof timer.unref === 'function') timer.unref();
 
@@ -134,18 +169,18 @@ function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
       if (e && e.count >= max) {
         return { blocked: true, retryAfterSec: Math.max(1, Math.ceil((e.resetAt - now()) / 1000)) };
       }
+      if (!e) {
+        const ate = saturado();
+        if (ate !== null) return { blocked: true, retryAfterSec: Math.max(1, Math.ceil((ate - now()) / 1000)) };
+      }
       return { blocked: false, retryAfterSec: 0 };
     },
     // Registra uma ocorrência (falha de login, requisição...).
     record(key) {
       let e = live(key);
       if (!e) {
-        if (entries.size >= maxKeys) {
-          sweep();
-          // Ainda cheio: descarta a entrada mais antiga (ordem de inserção) para limitar a memória.
-          if (entries.size >= maxKeys) entries.delete(entries.keys().next().value);
-        }
-        e = { count: 0, resetAt: now() + windowMs };
+        if (entries.size >= maxKeys && !makeRoom()) return 0; // tudo bloqueado: recusa a chave nova
+        e ={ count: 0, resetAt: now() + windowMs };
         entries.set(key, e);
       }
       e.count += 1;
@@ -175,5 +210,6 @@ module.exports = {
   sessionCookie,
   clearSessionCookie,
   clientIp,
+  warnTrustProxyAusente,
   createRateLimiter
 };

@@ -14,7 +14,7 @@ const limits = require('../rate-limits');
 const security = require('../security');
 const webauthn = require('../webauthn');
 const biometriaStore = require('../biometria-store');
-const { STATUS, send, parseBody, getSession, getRedirectForRole, safeEqual } = require('../http-utils');
+const { STATUS, send, parseBody, getSession, getRedirectForRole, safeEqual, checkAcademyActive } = require('../http-utils');
 
 const MAX_CHALLENGES = 10000;
 const REGISTER_TTL_MS = 5 * 60 * 1000;
@@ -96,6 +96,13 @@ function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
 }
 
+// Identificador sintético (32 bytes em base64url, o tamanho de uma credencial real) derivado do e-mail
+// com um segredo do servidor. É determinístico por e-mail e não corresponde a nenhuma credencial real.
+function credencialSinteticaPara(cleanEmail) {
+  const chave = crypto.createHmac('sha256', String(auth.JWT_SECRET)).update('fitgesty:webauthn:allow-decoy:v1').digest();
+  return crypto.createHmac('sha256', chave).update(cleanEmail).digest().toString('base64url');
+}
+
 function extractCredId(id, rawId) {
   if (rawId) {
     const rawBuf = webauthn.base64urlToBuffer(String(rawId));
@@ -121,6 +128,14 @@ function checkConfigOr503(res, req) {
   return config;
 }
 
+// Recusa (403) quando a academia do aluno está suspensa. Retorna true se já respondeu.
+async function recusaAcademiaSuspensa(req, res, session) {
+  const academia = await checkAcademyActive(session);
+  if (academia.ok) return false;
+  send(res, academia.status, { error: academia.error }, {}, req);
+  return true;
+}
+
 function requireAlunoSession(req, res, { requirePwd = false } = {}) {
   const session = getSession(req);
   if (!session) {
@@ -144,6 +159,7 @@ async function handleRegisterOptions(req, res) {
 
   const session = requireAlunoSession(req, res, { requirePwd: true });
   if (!session) return true;
+  if (await recusaAcademiaSuspensa(req, res, session)) return true;
 
   const limite = limits.webauthnRegisterLimiter.consume(String(session.userId));
   if (limite.blocked) return tooManyRequests(res, req, limite.retryAfterSec);
@@ -199,6 +215,7 @@ async function handleRegisterVerify(req, res) {
 
   const session = requireAlunoSession(req, res, { requirePwd: true });
   if (!session) return true;
+  if (await recusaAcademiaSuspensa(req, res, session)) return true;
 
   const limite = limits.webauthnRegisterLimiter.consume(String(session.userId));
   if (limite.blocked) return tooManyRequests(res, req, limite.retryAfterSec);
@@ -315,11 +332,9 @@ async function handleLoginOptions(req, res) {
     : [await db.getUserByEmail(cleanEmail)].filter(Boolean);
   const alunos = users.filter(u => u && u.role === 'aluno');
 
-  const credenciais = [];
-  for (const aluno of alunos) {
-    const lista = await biometriaStore.listarAtivasPorUsuario(aluno.id);
-    for (const c of lista) credenciais.push(c);
-  }
+  // Consultas em paralelo; Promise.all preserva a ordem dos alunos, então o resultado é o mesmo da versão sequencial.
+  const listas = await Promise.all(alunos.map(aluno => biometriaStore.listarAtivasPorUsuario(aluno.id)));
+  const credenciais = listas.flat();
 
   const challengeId = crypto.randomUUID();
   const challenge = crypto.randomBytes(32).toString('base64url');
@@ -330,14 +345,20 @@ async function handleLoginOptions(req, res) {
     exp: nowFn() + LOGIN_TTL_MS
   });
 
-  // Resposta tem a mesma forma com ou sem cadastro para não vazar se o e-mail existe.
+  // Anti-oráculo: sem credencial real (e-mail inexistente ou sem biometria), allowCredentials leva UM
+  // identificador sintético estável (HMAC do e-mail), do tamanho de uma credencial real, que nunca casa
+  // com credencial cadastrada. Risco residual: e-mail com 2 ou mais passkeys mostra 2 ou mais entradas e
+  // ainda se distingue. O comportamento do navegador com o id sintético só se valida em aparelho real.
+  const allowCredentials = credenciais.length
+    ? credenciais.map(c => ({ type: 'public-key', id: c.credentialId }))
+    : [{ type: 'public-key', id: credencialSinteticaPara(cleanEmail) }];
   return send(res, STATUS.OK, {
     challengeId,
     challenge,
     rpId: config.rpId,
     timeout: 60000,
     userVerification: 'required',
-    allowCredentials: credenciais.map(c => ({ type: 'public-key', id: c.credentialId }))
+    allowCredentials
   }, {}, req);
 }
 
@@ -525,6 +546,7 @@ async function handleListarCredenciais(req, res) {
 
   const session = requireAlunoSession(req, res);
   if (!session) return true;
+  if (await recusaAcademiaSuspensa(req, res, session)) return true;
 
   const lista = await biometriaStore.listarAtivasPorUsuario(session.userId);
   return send(res, STATUS.OK, lista.map(c => ({
@@ -542,6 +564,7 @@ async function handleRemoverCredencial(req, res, idRaw) {
 
   const session = requireAlunoSession(req, res);
   if (!session) return true;
+  if (await recusaAcademiaSuspensa(req, res, session)) return true;
 
   let id;
   try {

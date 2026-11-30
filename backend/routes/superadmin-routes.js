@@ -9,11 +9,11 @@
 
 const db = require('../db');
 const { LEAD_STATUSES, normalizeOptionalPhone, validateCityState } = require('../captacao-validation');
-const { STATUS, send, sendOperationError, parseBody } = require('../http-utils');
+const { SENHA_MIN } = require('../db-core');
+const { STATUS, send, sendOperationError, parseBody, clearAcademyStatusCache } = require('../http-utils');
 const { validatePlanos, validateDespesas } = require('../plataforma-validation');
 const { PRIVACIDADE_STATUS } = require('../privacidade-validation');
 
-const SENHA_MINIMA = 6;
 const ACADEMY_STATUSES = ['Ativa', 'Suspensa'];
 const ACADEMY_PLANS = ['Starter', 'Pro', 'Enterprise'];
 const PLANOS_SAAS_PADRAO = [
@@ -43,8 +43,12 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
       send(res, STATUS.BAD_REQUEST, { error: 'Preencha nome da academia, proprietário, e-mail e senha.' }, {}, req);
       return true;
     }
-    if (String(password).trim().length < SENHA_MINIMA) {
-      send(res, STATUS.BAD_REQUEST, { error: `A senha deve ter ao menos ${SENHA_MINIMA} caracteres.` }, {}, req);
+    if (String(password).trim().length < SENHA_MIN) {
+      send(res, STATUS.BAD_REQUEST, { error: `A senha deve ter ao menos ${SENHA_MIN} caracteres.` }, {}, req);
+      return true;
+    }
+    if (plan !== undefined && !ACADEMY_PLANS.includes(plan)) {
+      send(res, STATUS.BAD_REQUEST, { error: 'Plano inválido. Use: ' + ACADEMY_PLANS.join(', ') + '.' }, {}, req);
       return true;
     }
     const cleanEmail = String(ownerEmail).trim().toLowerCase();
@@ -121,6 +125,8 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
       return true;
     }
     const updated = await db.updateAcademy(academyMatch[1], patch);
+    // Suspensão/ativação vale já: o cache de status (30 s) não pode manter a decisão antiga.
+    clearAcademyStatusCache();
     if (!updated) {
       send(res, STATUS.NOT_FOUND, { error: 'Academia não encontrada.' }, {}, req);
       return true;
@@ -130,7 +136,9 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
   }
   if (academyMatch && method === 'DELETE') {
     if (!isSuper) return restrito('Acesso restrito.');
-    send(res, STATUS.OK, await db.deleteAcademy(academyMatch[1]), {}, req);
+    const removida = await db.deleteAcademy(academyMatch[1]);
+    clearAcademyStatusCache();
+    send(res, STATUS.OK, removida, {}, req);
     return true;
   }
 
@@ -141,8 +149,8 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
       send(res, STATUS.BAD_REQUEST, { error: 'Informe academia, e-mail e nova senha.' }, {}, req);
       return true;
     }
-    if (String(password).trim().length < SENHA_MINIMA) {
-      send(res, STATUS.BAD_REQUEST, { error: `A senha deve ter ao menos ${SENHA_MINIMA} caracteres.` }, {}, req);
+    if (String(password).trim().length < SENHA_MIN) {
+      send(res, STATUS.BAD_REQUEST, { error: `A senha deve ter ao menos ${SENHA_MIN} caracteres.` }, {}, req);
       return true;
     }
     try {

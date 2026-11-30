@@ -24,7 +24,7 @@ const fetchOriginal = globalThis.fetch;
 afterEach(() => { globalThis.fetch = fetchOriginal; });
 
 const EXPORTS_ESPERADOS = [
-  'initDb', 'sbFetch', 'orFallback', 'mapUser', 'TZ_APP', 'getFichasAluno', 'salvarFichasAluno',
+  'initDb', 'SENHA_MIN', 'upgradeLegacyPassword', 'sbFetch', 'orFallback', 'mapUser', 'TZ_APP', 'getFichasAluno', 'salvarFichasAluno',
   'hashPassword', 'verifyPassword', 'getAcademies', 'getAcademyById', 'createAcademyWithAdmin',
   'upsertAcademyAdmin', 'updateAcademy', 'updateAcademyStatus', 'deleteAcademy', 'deleteLead',
   'deleteStudentLead', 'insertPedidoPrivacidade', 'getPedidosPrivacidade',
@@ -50,7 +50,7 @@ test('feliz: db.js exporta exatamente a mesma superfície e reaproveita as funç
   assert.deepEqual(Object.keys(db).sort(), [...EXPORTS_ESPERADOS].sort());
   for (const nome of EXPORTS_ESPERADOS) {
     assert.notEqual(db[nome], undefined, `export ausente: ${nome}`);
-    if (nome !== 'TZ_APP') assert.equal(typeof db[nome], 'function', nome);
+    if (nome !== 'TZ_APP' && nome !== 'SENHA_MIN') assert.equal(typeof db[nome], 'function', nome);
   }
   assert.equal(typeof db.TZ_APP, 'string');
   assert.equal(db.sbFetch, core.sbFetch);

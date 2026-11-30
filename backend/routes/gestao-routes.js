@@ -1,7 +1,7 @@
 /*
   =============================================================================
   FitGesty — Rotas de gestão da academia (dashboard, catraca, equipamentos,
-  reservas, financeiro e despesas)
+  financeiro, despesas e captação de alunos; reservas de equipamentos não têm rota HTTP)
   Regra geral: o academyId vem SEMPRE do token. Sessão sem academia (superadmin)
   recebe 403 — nunca uma consulta sem filtro de tenant (vazaria todas as academias).
   =============================================================================
@@ -17,7 +17,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
   const isAdmin = session.role === 'admin';
   const soGestor = () => done(STATUS.FORBIDDEN, { error: 'Acesso restrito ao gestor.' });
   const semAcademia = () => done(STATUS.FORBIDDEN, { error: 'Academia não vinculada à sessão.' });
-  const rotaDaGestao = /^\/api\/(dashboard|catraca\/(status|estatisticas)|equipamentos|reservas|financeiro|despesas|captacao\/alunos)(\/|$)/.test(pathname);
+  const rotaDaGestao = /^\/api\/(dashboard|catraca\/(status|estatisticas)|equipamentos|financeiro|despesas|captacao\/alunos)(\/|$)/.test(pathname);
   if (!rotaDaGestao) return false;
 
   // ── DASHBOARD & CATRACA (visão do gestor) ───────────────────────────────

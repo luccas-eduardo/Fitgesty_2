@@ -4,6 +4,7 @@
 
 const { sbFetch, LOCAL_DB, orFallback, erroValidacao, diaLocal } = require('./db-core');
 const { getMembers, getMemberById } = require('./db-membros');
+const { montarCamposConsentimento } = require('./db-lgpd');
 
 // ── DESPESAS INDIVIDUAIS POR MÊS & DRE 6 MESES REAIS ──────────────────────
 function getUltimos6MesesKeys() {
@@ -92,21 +93,42 @@ function normalizarPlanos(lista, cfgLegacy = {}) {
 const PAGINA_ACESSOS = 1000;
 const MAX_PAGINAS_ACESSOS = 50;
 
-async function ultimoAcessoDosAtivos(academyId, idsAtivos) {
+const LOTE_PAGINAS = 5;
+
+// Busca em lotes de 5 páginas em paralelo; as páginas de cada lote são processadas em ordem,
+// então o resultado é idêntico ao da varredura serial.
+async function ultimoAcessoDosAtivos(academyId, idsAtivos, { fetcher = sbFetch, local = LOCAL_DB } = {}) {
   const ultimo = new Map();
   const faltam = new Set(idsAtivos);
   if (faltam.size === 0) return ultimo;
   const base = `academy_id=eq.${encodeURIComponent(academyId)}&tipo=eq.ENTRADA&order=data_hora.desc,id.desc`;
-  for (let pagina = 0; pagina < MAX_PAGINAS_ACESSOS && faltam.size > 0; pagina++) {
-    const q = LOCAL_DB ? base : `${base}&limit=${PAGINA_ACESSOS}&offset=${pagina * PAGINA_ACESSOS}`;
-    const rows = (await sbFetch('acessos', { query: q })) || [];
+  const absorve = (rows) => {
     for (const a of rows) {
       if (!ultimo.has(a.aluno_id)) {
         ultimo.set(a.aluno_id, a.data_hora);
         faltam.delete(a.aluno_id);
       }
     }
-    if (LOCAL_DB || rows.length < PAGINA_ACESSOS) break;
+  };
+  if (local) {
+    absorve((await fetcher('acessos', { query: base })) || []);
+    return ultimo;
+  }
+  for (let ini = 0; ini < MAX_PAGINAS_ACESSOS && faltam.size > 0; ini += LOTE_PAGINAS) {
+    const fim = Math.min(ini + LOTE_PAGINAS, MAX_PAGINAS_ACESSOS);
+    const requisicoes = [];
+    for (let p = ini; p < fim; p++) {
+      requisicoes.push(fetcher('acessos', { query: `${base}&limit=${PAGINA_ACESSOS}&offset=${p * PAGINA_ACESSOS}` }));
+    }
+    const lote = await Promise.all(requisicoes);
+    let acabou = false;
+    for (const r of lote) {
+      const rows = r || [];
+      absorve(rows);
+      if (rows.length < PAGINA_ACESSOS) { acabou = true; break; }
+      if (faltam.size === 0) break;
+    }
+    if (acabou) break;
   }
   return ultimo;
 }
@@ -318,6 +340,8 @@ async function updatePerfilAluno(academyId, memberId, payload) {
   patch.phone = phoneDigits;
 
   patch.accessibility_needs = String(body.accessibilityNeeds || '').trim().slice(0, 200) || 'Nenhuma informada';
+  // Prova do consentimento (quando e por quem): o próprio aluno grava o seu.
+  Object.assign(patch, montarCamposConsentimento(body, memberId));
 
   await sbFetch('members', {
     method: 'PATCH',
@@ -341,6 +365,7 @@ module.exports = {
   inserirDespesa,
   excluirDespesa,
   getFinanceiroResumo,
+  ultimoAcessoDosAtivos,
   salvarFinanceiroConfig,
   calcularVencimentoAluno,
   getPerfilAluno,

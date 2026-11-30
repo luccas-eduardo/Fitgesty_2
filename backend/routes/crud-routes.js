@@ -3,7 +3,7 @@
   FitGesty — CRUD isolado por academia: alunos (members), tarefas e avisos
   Matriz de permissões:
     admin        -> leitura, criação, edição e exclusão
-    funcionario  -> leitura e edição (status de aluno / tarefa); NÃO cria nem exclui
+    funcionario  -> leitura (alunos, tarefas, avisos) e edição de TAREFAS; NÃO cria, exclui nem edita aluno
     aluno        -> somente leitura dos avisos da própria academia
     superadmin   -> sem academia na sessão: 403 (não consulta dados de tenants)
   Todo acesso por id valida que o registro pertence à academia da sessão.
@@ -15,7 +15,12 @@ const { STATUS, send, parseBody } = require('../http-utils');
 
 // Data de vencimento do plano do aluno: vazia (sem data) ou AAAA-MM-DD válida.
 const dataIsoValida = (v) => v === undefined || v === null || v === ''
-  || (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) && !Number.isNaN(Date.parse(v)));
+  || (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) && dataExiste(String(v)));
+// Round-trip: Date.parse normaliza 2026-02-31 para março; só vale se a data volta idêntica.
+function dataExiste(v) {
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
 const MSG_DATA_VENCIMENTO = 'Data de vencimento inválida. Use o formato AAAA-MM-DD.';
 const COLLECTION_RE = /^\/api\/(members|tasks|announcements)(?:\/([^/]+))?\/?$/;
 
@@ -76,7 +81,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
     if (collection === 'members' && !dataIsoValida(payload.planEndDate)) return done(STATUS.BAD_REQUEST, { error: MSG_DATA_VENCIMENTO });
     try {
       let created = null;
-      if (collection === 'members') created = await db.insertMemberWithLogin(academyId, payload);
+      if (collection === 'members') created = await db.insertMemberWithLogin(academyId, payload, session.userId);
       if (collection === 'tasks' && typeof db.insertTask === 'function') created = await db.insertTask(academyId, payload);
       if (collection === 'announcements') created = await db.insertAnnouncement(academyId, payload);
       return done(STATUS.CREATED, created);
@@ -113,7 +118,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       if (payload.password !== undefined) camposPermitidos.password = payload.password;
       try {
         // O academy_id de um aluno é imutável (nenhuma rota o altera), então a checagem acima basta.
-        updated = await db.updateMember(id, camposPermitidos);
+        updated = await db.updateMember(id, camposPermitidos, session.userId);
       } catch (err) {
         if (err.statusCode === 409) return done(STATUS.CONFLICT, { error: err.message });
         if (err.validation) return done(STATUS.BAD_REQUEST, { error: err.message });

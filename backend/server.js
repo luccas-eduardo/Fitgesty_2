@@ -118,6 +118,8 @@ function sendStatic(res, filePath, req = null) {
   });
 }
 
+const WEBAUTHN_COM_SESSAO = /^\/api\/webauthn\/(register-options|register-verify|credenciais)(\/|$)/;
+
 async function handleApi(req, res, url) {
   const { method } = req;
   const { pathname, searchParams } = url;
@@ -126,6 +128,16 @@ async function handleApi(req, res, url) {
   if (method === 'OPTIONS') return send(res, STATUS.NO_CONTENT, undefined, {}, req);
 
   if (await publicRoutes.handle(ctx)) return;
+
+  // WebAuthn autenticado (cadastro, listagem, remoção): academia suspensa não escreve nem lista.
+  // login-options/login-verify são públicos (sem sessão) e fazem a própria checagem.
+  if (WEBAUTHN_COM_SESSAO.test(pathname)) {
+    const webSession = getSession(req);
+    if (webSession) {
+      const academia = await checkAcademyActive(webSession);
+      if (!academia.ok) return send(res, academia.status, { error: academia.error }, {}, req);
+    }
+  }
   if (await biometricRoutes.handle(ctx)) return;
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -237,19 +249,15 @@ async function handleRequest(req, res) {
 
 const server = http.createServer(handleRequest);
 
-// O login mestre padrão (mestre@fitgesty.com / mestre123) criado por db.initDb quando as variáveis
-// SUPER_ADMIN_* faltam é credencial conhecida: em produção NÃO é criado.
+// Não existe superadmin com senha fixa no código, em nenhum ambiente: o Login Mestre só nasce
+// quando SUPER_ADMIN_EMAIL e SUPER_ADMIN_PASSWORD vêm do ambiente.
 function masterBootstrapAllowed(env = process.env) {
-  if (env.NODE_ENV !== 'production') return true;
   return Boolean((env.SUPER_ADMIN_EMAIL || '').trim() && (env.SUPER_ADMIN_PASSWORD || '').trim());
 }
 
 async function start(port = PORT) {
-  if (masterBootstrapAllowed()) {
-    await db.initDb();
-  } else {
-    console.error('[SEGURANÇA] SUPER_ADMIN_EMAIL/SUPER_ADMIN_PASSWORD ausentes em produção: login mestre padrão NÃO será criado.');
-  }
+  security.warnTrustProxyAusente();
+  await db.initDb(); // sem SUPER_ADMIN_* ele só avisa e segue (sem superadmin)
   return server.listen(port, '0.0.0.0', () => {
     if (process.env.NODE_ENV !== 'test') {
       console.log(`FitGesty SaaS Multi-Tenant online em: http://0.0.0.0:${port}`);

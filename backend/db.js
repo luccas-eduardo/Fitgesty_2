@@ -8,7 +8,7 @@
 const crypto = require('node:crypto');
 const { normalizeOptionalPhone } = require('./captacao-validation');
 const {
-  SUPABASE_URL, SUPABASE_KEY, LOCAL_DB, TZ_APP,
+  SUPABASE_URL, SUPABASE_KEY, LOCAL_DB, TZ_APP, SENHA_MIN, upgradeLegacyPassword,
   hashPassword, verifyPassword, sbFetch, isInvalidUuid, colAusente, orFallback, erroValidacao
 } = require('./db-core');
 const { mapMember, getMembers, getMemberById } = require('./db-membros');
@@ -86,8 +86,15 @@ function mapAnnouncement(row) {
 async function initDb() {
   if (LOCAL_DB) console.warn('⚠ MODO BANCO LOCAL (db.json) — não usar em produção');
   else if (!SUPABASE_URL || !SUPABASE_KEY) return;
-  const masterEmail = (process.env.SUPER_ADMIN_EMAIL || 'mestre@fitgesty.com').trim().toLowerCase();
-  const masterPass = process.env.SUPER_ADMIN_PASSWORD || 'mestre123';
+  // Nunca há superadmin com senha fixa no código: só nasce com e-mail e senha vindos do ambiente.
+  const masterEmail = (process.env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+  const masterPass = (process.env.SUPER_ADMIN_PASSWORD || '').trim();
+  if (!masterEmail || !masterPass) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.warn('[SEGURANÇA] SUPER_ADMIN_EMAIL/SUPER_ADMIN_PASSWORD ausentes: nenhum superadmin foi criado. Defina as duas variáveis para ter o Login Mestre.');
+    }
+    return;
+  }
 
   try {
     const existingMaster = await getUserByEmail(masterEmail);
@@ -274,9 +281,8 @@ async function getUserById(id) {
 // ── MEMBERS (ISOLADOS POR ACADEMIA + CRIAÇÃO DE ACESSO DO ALUNO) ──────────
 
 
-const SENHA_MIN = 6;
 
-async function insertMemberWithLogin(academyId, data) {
+async function insertMemberWithLogin(academyId, data, gestorId) {
   const cleanEmail = String(data.email).trim().toLowerCase();
   const senha = String(data.password || '').trim();
   if (senha && senha.length < SENHA_MIN) throw erroValidacao(`A senha do aluno deve ter no mínimo ${SENHA_MIN} caracteres.`);
@@ -308,6 +314,7 @@ async function insertMemberWithLogin(academyId, data) {
       plan_end_date: data.planEndDate || null,
       status: data.status || 'Ativo',
       accessibility_needs: String(data.accessibilityNeeds || '').trim().slice(0, 200) || 'Nenhuma informada',
+      ...lgpd.montarCamposConsentimento(data, gestorId),
       created_at: now
     }
   });
@@ -342,7 +349,7 @@ const VALID_MEMBER_STATUSES = ['Ativo', 'Pendente', 'Inativo'];
 
 const EMAIL_MEMBER_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@]{2,}$/;
 
-async function updateMember(id, data) {
+async function updateMember(id, data, gestorId) {
   const existing = await getMemberById(id);
   if (!existing) return null;
 
@@ -386,6 +393,7 @@ async function updateMember(id, data) {
   if (data.accessibilityNeeds !== undefined) {
     exigirConsentimentoAcessibilidade(data.accessibilityNeeds, data.accessibilityConsent);
     patch.accessibility_needs = String(data.accessibilityNeeds || '').trim().slice(0, 200) || 'Nenhuma informada';
+    Object.assign(patch, lgpd.montarCamposConsentimento(data, gestorId));
   }
   if (data.status !== undefined) {
     if (!VALID_MEMBER_STATUSES.includes(data.status)) {
@@ -611,6 +619,8 @@ async function buildDashboard(academyId) {
 
 module.exports = {
   initDb,
+  SENHA_MIN,
+  upgradeLegacyPassword,
   sbFetch,
   orFallback,
   mapUser,

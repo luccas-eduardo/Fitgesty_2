@@ -120,7 +120,7 @@ async function popular() {
   const maria = await db.insertMemberWithLogin(academyId, {
     name: 'Maria Souza', email: 'maria@demo.com', phone: '(00) 90000-0002',
     plan: 'Premium Inclusivo', status: 'Ativo', accessibilityNeeds: 'Alto contraste e fonte ampliada', accessibilityConsent: true
-  });
+  }, 'seed-local');
   await db.insertMemberWithLogin(academyId, {
     name: 'Pedro Lima', email: 'pedro@demo.com', phone: '(00) 90000-0003', plan: 'Estudante', status: 'Pendente'
   });

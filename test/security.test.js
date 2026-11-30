@@ -232,7 +232,7 @@ test('modo demo por API desligado por padrão (sem token isDemo); login mestre p
 
   assert.equal(masterBootstrapAllowed({ NODE_ENV: 'production' }), false);
   assert.equal(masterBootstrapAllowed({ NODE_ENV: 'production', SUPER_ADMIN_EMAIL: 'a@b.c', SUPER_ADMIN_PASSWORD: 'x' }), true);
-  assert.equal(masterBootstrapAllowed({ NODE_ENV: 'development' }), true);
+  assert.equal(masterBootstrapAllowed({ NODE_ENV: 'development' }), false);
 });
 
 // ══════════════════════════════════════════════════════════════════════════

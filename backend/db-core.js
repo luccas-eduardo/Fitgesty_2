@@ -13,6 +13,14 @@ const SUPABASE_KEY = process.env.SUPABASE_KEY || '';
 const LOCAL_DB = process.env.FITGESTY_LOCAL_DB === '1';
 const localFetch = LOCAL_DB ? require('./local-db').localFetch : null;
 
+// Senha mínima única (aluno, admin e superadmin).
+const SENHA_MIN = 6;
+
+// Hash legado = texto puro ou SHA-256 sem sal (sem ':'). Só é aceito para o login migrá-lo para scrypt.
+function isLegacyHash(stored) {
+  return Boolean(stored) && !String(stored).trim().includes(':');
+}
+
 function hashPassword(password) {
   const cleanPass = String(password || '').trim();
   const salt = crypto.randomBytes(16).toString('hex');
@@ -35,6 +43,18 @@ function verifyPassword(password, stored) {
   const derivedKey = crypto.scryptSync(cleanPass, salt, 64);
   if (keyBuffer.length !== derivedKey.length) return false;
   return crypto.timingSafeEqual(keyBuffer, derivedKey);
+}
+
+// Migração no primeiro login: regrava em scrypt um hash legado (texto puro/SHA-256) já validado.
+// Só chame depois de verifyPassword ter aprovado a senha. Devolve true se regravou.
+async function upgradeLegacyPassword(user, password) {
+  if (!user || !user.id || !isLegacyHash(user.passwordHash)) return false;
+  await sbFetch('users', {
+    method: 'PATCH',
+    query: `id=eq.${encodeURIComponent(user.id)}`,
+    body: { password_hash: hashPassword(password) }
+  });
+  return true;
 }
 
 async function sbFetch(table, { method = 'GET', query = '', body = null, single = false } = {}) {
@@ -134,6 +154,9 @@ module.exports = {
   LOCAL_DB,
   TZ_APP,
   JANELA_PRESENCA_MS,
+  SENHA_MIN,
+  isLegacyHash,
+  upgradeLegacyPassword,
   hashPassword,
   verifyPassword,
   sbFetch,

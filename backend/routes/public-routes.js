@@ -136,6 +136,15 @@ async function handleLogin(req, res) {
   const validUsers = matchingUsers.filter(u => db.verifyPassword(cleanPassword, u.passwordHash));
   if (!validUsers.length) return loginFalhou();
 
+  // Hash legado (texto puro/SHA-256) validou: regrava em scrypt agora. Falha na regravação não barra o login.
+  if (typeof db.upgradeLegacyPassword === 'function') {
+    for (const u of validUsers) {
+      try { await db.upgradeLegacyPassword(u, cleanPassword); } catch (err) {
+        console.error('[login] migração de hash legado falhou:', err?.code || '', err?.message || String(err));
+      }
+    }
+  }
+
   // Senha correta: zera as falhas desta combinação IP+e-mail.
   limits.loginLimiter.clear(emailKey);
 
