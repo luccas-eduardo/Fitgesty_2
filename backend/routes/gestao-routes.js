@@ -51,8 +51,11 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
     return done(STATUS.OK, await db.getEstatisticasCatraca(academyId));
   }
 
-  // ── EQUIPAMENTOS (leitura: qualquer perfil da academia; escrita: gestor) ─
+  // ── EQUIPAMENTOS (leitura: gestor e funcionário; aluno não usa; escrita: gestor) ─
   if (pathname === '/api/equipamentos' && method === 'GET') {
+    if (!isAdmin && session.role !== 'funcionario') {
+      return done(STATUS.FORBIDDEN, { error: 'Acesso restrito à equipe da academia.' });
+    }
     if (isDemo || typeof db.getEquipamentos !== 'function') return done(STATUS.OK, []);
     if (!academyId) return semAcademia();
     return done(STATUS.OK, await db.getEquipamentos(academyId));

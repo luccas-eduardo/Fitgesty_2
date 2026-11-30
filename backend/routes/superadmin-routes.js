@@ -138,6 +138,10 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
     if (!isSuper) return restrito('Acesso restrito.');
     const removida = await db.deleteAcademy(academyMatch[1]);
     clearAcademyStatusCache();
+    if (!removida) {
+      send(res, STATUS.NOT_FOUND, { error: 'Academia não encontrada.' }, {}, req);
+      return true;
+    }
     send(res, STATUS.OK, removida, {}, req);
     return true;
   }

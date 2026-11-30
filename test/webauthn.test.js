@@ -118,13 +118,14 @@ function assinarWebAuthn(auth, authDataBuf, clientDataBuf) {
 }
 
 async function cadastrarDispositivo(token, autenticador, { origin = ORIGIN_LOCAL, rpId = RP_ID_LOCAL } = {}) {
-  const optRes = await call('POST', '/api/webauthn/register-options', { token, body: {} });
+  const optRes = await call('POST', '/api/webauthn/register-options', { token, body: { password: SENHA } });
   assert.equal(optRes.status, 200, `register-options falhou: ${JSON.stringify(optRes.body)}`);
   const clientDataBuf = montarClientData({ type: 'webauthn.create', challenge: optRes.body.challenge, origin });
   const authDataBuf = montarAuthData({ rpId, up: true, uv: true, at: true, signCount: 0, credIdBuf: autenticador.credIdBuf });
   const verRes = await call('POST', '/api/webauthn/register-verify', {
     token,
     body: {
+      password: SENHA,
       id: autenticador.credId,
       rawId: autenticador.credId,
       clientDataJSON: webauthn.bufferToBase64url(clientDataBuf),
@@ -548,7 +549,7 @@ test('produção sem WEBAUTHN_RP_ID/WEBAUTHN_ORIGIN: servidor sobe e rotas de bi
 
   const r1 = await call('POST', '/api/webauthn/login-options', { body: { email: 'aluno-a-wa@teste.com' } });
   assert.equal(r1.status, 503);
-  const r2 = await call('POST', '/api/webauthn/register-options', { token: dados.tokenA, body: {} });
+  const r2 = await call('POST', '/api/webauthn/register-options', { token: dados.tokenA, body: { password: SENHA } });
   assert.equal(r2.status, 503);
   const r3 = await call('GET', '/api/webauthn/credenciais', { token: dados.tokenA });
   assert.equal(r3.status, 503);
@@ -635,13 +636,13 @@ test('borda e rate limit de cadastro: 6ª credencial dá 409, 11ª chamada regis
     assert.equal(r.verRes.status, 200);
   }
   // 5 cadastros = 10 chamadas (5 register-options + 5 register-verify) -> 11ª dá 429
-  const opt11 = await call('POST', '/api/webauthn/register-options', { token: tokLim, body: {} });
+  const opt11 = await call('POST', '/api/webauthn/register-options', { token: tokLim, body: { password: SENHA } });
   assert.equal(opt11.status, 429);
   assert.ok(Number(opt11.headers['retry-after']) >= 1);
 
   // Após reset do rate limit, 6ª tentativa de cadastro dá 409
   resetRateLimits();
-  const opt6 = await call('POST', '/api/webauthn/register-options', { token: tokLim, body: {} });
+  const opt6 = await call('POST', '/api/webauthn/register-options', { token: tokLim, body: { password: SENHA } });
   assert.equal(opt6.status, 409);
 });
 

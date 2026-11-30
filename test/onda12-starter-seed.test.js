@@ -25,7 +25,7 @@ process.env.FITGESTY_LOCAL_DB = '1';
 process.env.FITGESTY_LOCAL_DB_PATH = seedDbPath;
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'segredo-onda12-seed-com-mais-de-32-caracteres';
-process.env.SUPER_ADMIN_EMAIL = 'mestre@demo.com';
+process.env.SUPER_ADMIN_EMAIL = 'mestre@example.com';
 process.env.SUPER_ADMIN_PASSWORD = '12345';
 
 const db = require('../backend/db');
@@ -73,11 +73,11 @@ after(() => {
 });
 
 test('Parte B (API + Seed): Starter tem 3 alunos, 3 equipamentos, 2 avisos, 1 tarefa, 0 leads e fica fora da busca em Campinas', async () => {
-  const loginStarter = await call('POST', '/api/login', { body: { email: 'starter@demo.com', password: '123456' } });
+  const loginStarter = await call('POST', '/api/login', { body: { email: 'starter@example.com', password: '123456' } });
   assert.equal(loginStarter.status, 200);
   const tokStarter = loginStarter.body.token;
 
-  const loginPro = await call('POST', '/api/login', { body: { email: 'dono@demo.com', password: '123456' } });
+  const loginPro = await call('POST', '/api/login', { body: { email: 'dono@example.com', password: '123456' } });
   assert.equal(loginPro.status, 200);
   const tokPro = loginPro.body.token;
 
@@ -102,8 +102,8 @@ test('Parte B (API + Seed): Starter tem 3 alunos, 3 equipamentos, 2 avisos, 1 ta
 
   const memPro = await call('GET', '/api/members', { token: tokPro });
   assert.equal(memPro.status, 200);
-  assert.equal(memPro.body.some(m => m.email.includes('starter@demo.com')), false);
-  assert.equal(memStarter.body.some(m => m.email === 'aluno@demo.com'), false);
+  assert.equal(memPro.body.some(m => m.email.includes('starter@example.com')), false);
+  assert.equal(memStarter.body.some(m => m.email === 'aluno@example.com'), false);
 
   const eqStarter = await call('GET', '/api/equipamentos', { token: tokStarter });
   assert.equal(eqStarter.status, 200);

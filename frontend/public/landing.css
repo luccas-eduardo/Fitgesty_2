@@ -504,3 +504,12 @@ section[id] { scroll-margin-top: 5.5rem; }
 .lp-privacidade-opcoes { border: 0; padding: 0; display: grid; gap: 0.5rem; }
 .lp-privacidade-opcoes legend { font-weight: 600; margin-bottom: 0.4rem; color: var(--fg-text); }
 .lp-privacidade-status { min-height: 1.5rem; color: var(--fg-text-sec); }
+
+/* Página própria de privacidade (LGPD) */
+.lp-privacidade-pagina { padding-block: 3rem; }
+.lp-privacidade-direitos { margin: 1rem 0 0; padding-left: 1.25rem; display: grid; gap: 0.4rem; color: var(--fg-text-sec); }
+.lp-privacidade-erro { min-height: 1.5rem; color: var(--fg-danger); font-weight: 600; }
+.lp-privacidade-resultado { margin-top: 1.25rem; padding: 1rem 1.15rem; background: var(--fg-surface); border: 1px solid var(--fg-border-strong); border-radius: var(--fg-radius-sm); color: var(--fg-text); }
+.lp-privacidade-resultado:focus-visible { outline: 2px solid var(--fg-focus-ring); outline-offset: 2px; }
+.lp-privacidade-resultado p { margin: 0 0 0.4rem; }
+.lp-privacidade-destino { font-weight: 700; }

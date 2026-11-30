@@ -27,8 +27,8 @@ const COLLECTION_RE = /^\/api\/(members|tasks|announcements)(?:\/([^/]+))?\/?$/;
 // Dados de demonstração (só alcançáveis com token isDemo, que exige ALLOW_DEMO_LOGIN=1).
 const DEMO_STATE = {
   members: [
-    { id: 'demo-m1', name: 'Carlos Demonstração', email: 'carlos.demo@teste.com', phone: '(00) 90000-0001', plan: 'Premium Inclusivo', status: 'Ativo', accessibilityNeeds: 'Nenhuma informada' },
-    { id: 'demo-m2', name: 'Ana Exemplo', email: 'ana.demo@teste.com', phone: '(00) 90000-0002', plan: 'Mensal', status: 'Ativo', accessibilityNeeds: 'Alto contraste' }
+    { id: 'demo-m1', name: 'Carlos Demonstração', email: 'carlos.demo@example.com', phone: '(00) 90000-0001', plan: 'Premium Inclusivo', status: 'Ativo', accessibilityNeeds: 'Nenhuma informada' },
+    { id: 'demo-m2', name: 'Ana Exemplo', email: 'ana.demo@example.com', phone: '(00) 90000-0002', plan: 'Mensal', status: 'Ativo', accessibilityNeeds: 'Alto contraste' }
   ],
   tasks: [
     { id: 'demo-t1', title: 'Revisar equipamentos da sala cardio', responsible: 'Equipe Demo', priority: 'Alta', status: 'Pendente', dueDate: '2026-12-01' }

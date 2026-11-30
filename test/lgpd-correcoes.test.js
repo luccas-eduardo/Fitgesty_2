@@ -71,7 +71,7 @@ test('L4 borda: deleteAcademy sem tabela tasks nem fichas conclui', async () => 
 
 test('L4 erro: id inválido de academia não derruba (uuid inválido tratado)', async () => {
   gravarDb({ academies: [], users: [], members: [], announcements: [] });
-  assert.deepEqual(await lgpd.deleteAcademy('qualquer'), { id: 'qualquer' });
+  assert.equal(await lgpd.deleteAcademy('qualquer'), null); // nada apagado: a rota responde 404
 });
 
 // ── L2/L3: campos de consentimento ───────────────────────────────────────

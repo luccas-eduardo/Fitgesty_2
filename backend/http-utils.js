@@ -69,7 +69,7 @@ const MAX_BODY_BYTES = 1_000_000;
 
 function parseBody(req) {
   return new Promise((resolve, reject) => {
-    let body = '';
+    const partes = [];
     let size = 0;
     let rejected = false;
     req.on('data', chunk => {
@@ -81,10 +81,12 @@ function parseBody(req) {
         reject(new HttpError(STATUS.PAYLOAD_TOO_LARGE, 'Payload muito grande.'));
         return;
       }
-      body += chunk;
+      // Acumula Buffers e decodifica no fim: somar chunk a string quebraria multibyte partido entre chunks.
+      partes.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
     });
     req.on('end', () => {
       if (rejected) return;
+      const body = Buffer.concat(partes).toString('utf8');
       if (!body) return resolve({});
       try {
         const parsed = JSON.parse(body);
@@ -130,17 +132,39 @@ function getSession(req) {
   return token ? auth.verifyToken(token) : null;
 }
 
-// Revalida o status da academia a cada requisição autenticada (o JWT vale 24 h; a suspensão precisa
-// valer já). Consulta o banco com cache curto em memória para não pesar em cada chamada.
+// Revalida a sessão a cada requisição autenticada (o JWT vale 24 h; suspensão da academia e exclusão
+// do aluno/usuário precisam valer já). Consulta o banco com cache curto em memória para não pesar.
 const ACADEMY_STATUS_TTL_MS = 30_000;
 const ACADEMY_CACHE_MAX = 500;
 const academyStatusCache = new Map();
+const sessionExistsCache = new Map();
 
 function clearAcademyStatusCache() {
   academyStatusCache.clear();
+  sessionExistsCache.clear();
 }
 
-// Retorna { ok: true } ou { ok: false, status: 403, error: 'Academia suspensa' }.
+function guardaCache(cache, key, valor) {
+  if (cache.size >= ACADEMY_CACHE_MAX) cache.delete(cache.keys().next().value);
+  cache.set(key, valor);
+}
+
+// Usuário e membro da sessão ainda existem? (aluno excluído não pode usar o token até o exp de 24 h)
+async function sessionSubjectsExist(session, db, t) {
+  const userId = session.userId ? String(session.userId) : null;
+  const memberId = session.memberId ? String(session.memberId) : null;
+  if (!userId && !memberId) return true;
+  const key = `${userId || ''}|${memberId || ''}`;
+  const hit = sessionExistsCache.get(key);
+  if (hit && hit.exp > t) return hit.existe;
+  let existe = true;
+  if (userId && typeof db.getUserById === 'function') existe = Boolean(await db.getUserById(userId));
+  if (existe && memberId && typeof db.getMemberById === 'function') existe = Boolean(await db.getMemberById(memberId));
+  guardaCache(sessionExistsCache, key, { existe, exp: t + ACADEMY_STATUS_TTL_MS });
+  return existe;
+}
+
+// Retorna { ok: true } ou { ok: false, status, error }: 403 academia suspensa; 401 usuário/membro excluído.
 // Superadmin, demonstração e sessão sem academia passam sem consulta.
 async function checkAcademyActive(session, { now = Date.now, db = require('./db') } = {}) {
   if (!session || session.role === 'superadmin' || session.isDemo === true || !session.academyId) {
@@ -155,10 +179,13 @@ async function checkAcademyActive(session, { now = Date.now, db = require('./db'
   } else {
     const academy = await db.getAcademyById(key);
     ativa = !!academy && academy.status === 'Ativa';
-    if (academyStatusCache.size >= ACADEMY_CACHE_MAX) academyStatusCache.delete(academyStatusCache.keys().next().value);
-    academyStatusCache.set(key, { ativa, exp: t + ACADEMY_STATUS_TTL_MS });
+    guardaCache(academyStatusCache, key, { ativa, exp: t + ACADEMY_STATUS_TTL_MS });
   }
-  return ativa ? { ok: true } : { ok: false, status: STATUS.FORBIDDEN, error: 'Academia suspensa' };
+  if (!ativa) return { ok: false, status: STATUS.FORBIDDEN, error: 'Academia suspensa' };
+  if (!(await sessionSubjectsExist(session, db, t))) {
+    return { ok: false, status: STATUS.UNAUTHORIZED, error: 'Sessão inválida ou expirada.' };
+  }
+  return { ok: true };
 }
 
 function getRedirectForRole(role) {

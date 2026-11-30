@@ -207,7 +207,8 @@ test('erro: token adulterado ou de outro segredo é rejeitado', async () => {
 test('JWT_SECRET: produção sem segredo recusa iniciar; dev gera segredo; configurado é usado', () => {
   assert.throws(() => auth.resolveJwtSecret({ NODE_ENV: 'production' }), /JWT_SECRET/);
   assert.throws(() => auth.resolveJwtSecret({ NODE_ENV: 'production', JWT_SECRET: '   ' }), /JWT_SECRET/);
-  assert.equal(auth.resolveJwtSecret({ NODE_ENV: 'production', JWT_SECRET: 'abc' }), 'abc');
+  assert.throws(() => auth.resolveJwtSecret({ NODE_ENV: 'production', JWT_SECRET: 'abc' }), /32/);
+  assert.equal(auth.resolveJwtSecret({ NODE_ENV: 'production', JWT_SECRET: 'a'.repeat(32) }), 'a'.repeat(32));
   assert.ok(auth.resolveJwtSecret({ NODE_ENV: 'test' }).length >= 64);
 
   // processo real: carregar auth.js em produção sem JWT_SECRET falha com mensagem clara

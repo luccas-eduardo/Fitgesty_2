@@ -203,6 +203,14 @@
       return;
     }
 
+    const campoSenha = document.getElementById('biometriaSenha');
+    const senha = campoSenha ? campoSenha.value : '';
+    if (!senha) {
+      notificar('Digite sua senha para cadastrar a biometria.', 'error');
+      if (campoSenha) campoSenha.focus();
+      return;
+    }
+
     if (btn) {
       btn.disabled = true;
       btn.textContent = 'Aguardando leitura biométrica...';
@@ -210,7 +218,7 @@
 
     let manterDesabilitado = false;
     try {
-      const options = await apiBio('/api/webauthn/register-options', 'POST', {});
+      const options = await apiBio('/api/webauthn/register-options', 'POST', { password: senha });
 
       const cred = await navigator.credentials.create({
         publicKey: {
@@ -252,6 +260,7 @@
       }
 
       const result = await apiBio('/api/webauthn/register-verify', 'POST', {
+        password: senha,
         id: cred.id,
         rawId: bufToB64u(cred.rawId),
         clientDataJSON: bufToB64u(resp.clientDataJSON),
@@ -276,6 +285,7 @@
       }
       notificar(texto, 'error');
     } finally {
+      if (campoSenha) campoSenha.value = '';
       if (btn) {
         btn.disabled = manterDesabilitado;
         btn.textContent = 'Cadastrar biometria neste aparelho';

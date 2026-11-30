@@ -123,48 +123,9 @@
     });
   }
 
-  function setupPrivacidadeForm() {
-    var form = document.getElementById('formPrivacidade');
-    if (!form) return;
-    var status = document.getElementById('privStatus');
-    form.addEventListener('submit', function (event) {
-      event.preventDefault();
-      var dados = new FormData(form);
-      var corpo = {
-        nome: dados.get('nome') || '',
-        contato: dados.get('contato') || '',
-        tipo: dados.get('tipo') || '',
-        observacao: dados.get('observacao') || ''
-      };
-      status.textContent = 'Enviando...';
-      fetch('/api/privacidade/pedidos', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(corpo)
-      })
-        .then(function (res) {
-          return res.json().catch(function () { return {}; }).then(function (data) {
-            return { ok: res.ok, data: data };
-          });
-        })
-        .then(function (r) {
-          if (r.ok) {
-            status.textContent = r.data.mensagem || 'Pedido registrado.';
-            form.reset();
-          } else {
-            status.textContent = r.data.error || 'Não foi possível enviar agora. Tente novamente.';
-          }
-        })
-        .catch(function () {
-          status.textContent = 'Sem conexão. Tente novamente.';
-        });
-    });
-  }
-
   document.addEventListener('DOMContentLoaded', function () {
     setupMobileMenu();
     setupConsultorEmbed();
-    setupPrivacidadeForm();
     setupRevealObserver();
   });
 })();

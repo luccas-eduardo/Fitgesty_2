@@ -14,12 +14,14 @@ const limits = require('../rate-limits');
 const security = require('../security');
 const webauthn = require('../webauthn');
 const biometriaStore = require('../biometria-store');
+const { verifyPassword } = require('../db-core');
 const { STATUS, send, parseBody, getSession, getRedirectForRole, safeEqual, checkAcademyActive } = require('../http-utils');
 
 const MAX_CHALLENGES = 10000;
 const REGISTER_TTL_MS = 5 * 60 * 1000;
 const LOGIN_TTL_MS = 2 * 60 * 1000;
 const MSG_FALHA_BIOMETRIA = 'Não foi possível confirmar a biometria.';
+const MSG_SENHA_CADASTRO = 'Confirme sua senha para cadastrar a biometria.';
 
 const registerChallenges = new Map();
 const loginChallenges = new Map();
@@ -153,6 +155,19 @@ function requireAlunoSession(req, res, { requirePwd = false } = {}) {
   return session;
 }
 
+// Prova de posse da senha para cadastrar credencial: a senha vem no corpo e é conferida contra o hash do banco.
+// Responde 401 genérico (sem distinguir ausente de errada). Devolve o usuário aluno ou null (já respondeu).
+async function exigirSenhaAtual(req, res, session, body) {
+  const senha = body && typeof body.password === 'string' ? body.password : '';
+  const user = senha ? await db.getUserById(session.userId) : null;
+  const ok = !!user && user.role === 'aluno' && !!(await verifyPassword(senha, user.passwordHash || user.password_hash));
+  if (!ok) {
+    send(res, STATUS.UNAUTHORIZED, { error: MSG_SENHA_CADASTRO }, {}, req);
+    return null;
+  }
+  return user;
+}
+
 async function handleRegisterOptions(req, res) {
   const config = checkConfigOr503(res, req);
   if (!config) return true;
@@ -164,10 +179,9 @@ async function handleRegisterOptions(req, res) {
   const limite = limits.webauthnRegisterLimiter.consume(String(session.userId));
   if (limite.blocked) return tooManyRequests(res, req, limite.retryAfterSec);
 
-  const user = await db.getUserById(session.userId);
-  if (!user || user.role !== 'aluno') {
-    return send(res, STATUS.FORBIDDEN, { error: 'Disponível apenas para alunos.' }, {}, req);
-  }
+  const bodyOpt = await parseBody(req);
+  const user = await exigirSenhaAtual(req, res, session, bodyOpt);
+  if (!user) return true;
 
   const existentes = await biometriaStore.listarAtivasPorUsuario(user.id);
   if (existentes.length >= biometriaStore.MAX_CREDENCIAIS_POR_USUARIO) {
@@ -221,6 +235,7 @@ async function handleRegisterVerify(req, res) {
   if (limite.blocked) return tooManyRequests(res, req, limite.retryAfterSec);
 
   const body = await parseBody(req);
+  if (!(await exigirSenhaAtual(req, res, session, body))) return true;
   const resp = body.response || body;
   const id = body.id;
   const rawId = body.rawId || id;

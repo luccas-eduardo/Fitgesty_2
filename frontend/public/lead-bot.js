@@ -374,7 +374,7 @@
         });
       } else if (s === 2) {
         this.addMsg('chat-bubble-host', 'Qual é o seu melhor e-mail para enviarmos a proposta e os detalhes?');
-        this.renderTextStep('E-mail', 'contato@exemplo.com', 'email', this.answers.email, 160, true, null, (val) => {
+        this.renderTextStep('E-mail', 'Seu e-mail', 'email', this.answers.email, 160, true, null, (val) => {
           var clean = val.trim().toLowerCase();
           if (clean.length > 160 || !EMAIL_RE.test(clean)) return this.showError('Informe um endereço de e-mail válido.');
           this.answers.email = clean;

@@ -120,11 +120,12 @@ test('leitura e atualização: só o superadmin; dono recebe 403', async () => {
   assert.equal((await call('DELETE', `/api/superadmin/privacidade/pedidos/${id}`, { token: superToken })).status, 404);
 });
 
-test('LP: link no rodapé e formulário de pedido de privacidade presentes', () => {
-  const idx = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'public', 'index.html'), 'utf8');
-  assert.match(idx, /href="#privacidade"/, 'link do rodapé');
-  assert.match(idx, /id="privacidade"/, 'seção do formulário');
-  assert.match(idx, /id="formPrivacidade"/, 'formulário');
-  const js = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'public', 'landing.js'), 'utf8');
+test('LP: link no rodapé leva à página de privacidade, que tem o formulário e o script que envia o pedido', () => {
+  const pub = path.join(__dirname, '..', 'frontend', 'public');
+  const idx = fs.readFileSync(path.join(pub, 'index.html'), 'utf8');
+  assert.match(idx, /href="\/privacidade\.html"/, 'link do rodapé');
+  const pagina = fs.readFileSync(path.join(pub, 'privacidade.html'), 'utf8');
+  assert.match(pagina, /id="formPrivacidade"/, 'formulário');
+  const js = fs.readFileSync(path.join(pub, 'privacidade.js'), 'utf8');
   assert.match(js, /\/api\/privacidade\/pedidos/, 'o formulário envia o pedido ao servidor');
 });

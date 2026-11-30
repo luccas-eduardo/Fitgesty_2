@@ -12,7 +12,7 @@ process.env.FITGESTY_LOCAL_DB = '1';
 
 // Credenciais de teste do modo local (só se não vierem do ambiente).
 // Defaults de produção em backend/db.js e backend/server.js não são alterados.
-if (!process.env.SUPER_ADMIN_EMAIL) process.env.SUPER_ADMIN_EMAIL = 'mestre@demo.com';
+if (!process.env.SUPER_ADMIN_EMAIL) process.env.SUPER_ADMIN_EMAIL = 'mestre@example.com';
 if (!process.env.SUPER_ADMIN_PASSWORD) process.env.SUPER_ADMIN_PASSWORD = '12345';
 
 const fs = require('node:fs');
@@ -21,13 +21,13 @@ const db = require('../backend/db');
 const { dbPath, localFetch } = require('../backend/local-db');
 
 const MESTRE = {
-  email: (process.env.SUPER_ADMIN_EMAIL || 'mestre@demo.com').trim().toLowerCase(),
+  email: (process.env.SUPER_ADMIN_EMAIL || 'mestre@example.com').trim().toLowerCase(),
   senha: process.env.SUPER_ADMIN_PASSWORD || '12345'
 };
-const ADMIN = { email: 'dono@demo.com', senha: '123456' };
-const ADMIN_STARTER = { email: 'starter@demo.com', senha: '123456' };
-const FUNCIONARIO = { email: 'funcionario@demo.com', senha: '123456' };
-const ALUNO = { email: 'aluno@demo.com', senha: '123456' };
+const ADMIN = { email: 'dono@example.com', senha: '123456' };
+const ADMIN_STARTER = { email: 'starter@example.com', senha: '123456' };
+const FUNCIONARIO = { email: 'funcionario@example.com', senha: '123456' };
+const ALUNO = { email: 'aluno@example.com', senha: '123456' };
 
 const agora = Date.now();
 const atras = (dias, horas = 0) => new Date(agora - dias * 86400000 - horas * 3600000).toISOString();
@@ -43,7 +43,7 @@ async function popular() {
     academyName: 'Academia Demo',
     ownerName: 'Gestor Demo',
     ownerEmail: ADMIN.email,
-    ownerPhone: '00900001001',
+    ownerPhone: '(00) 90000-1001',
     password: ADMIN.senha,
     plan: 'Pro',
     cidade: 'Campo Grande',
@@ -55,7 +55,7 @@ async function popular() {
     academyName: 'Academia Starter Centro',
     ownerName: 'Gestor Starter',
     ownerEmail: ADMIN_STARTER.email,
-    ownerPhone: '00900001002',
+    ownerPhone: '(00) 90000-1002',
     password: ADMIN_STARTER.senha,
     plan: 'Starter',
     cidade: 'Campinas',
@@ -70,15 +70,15 @@ async function popular() {
     ]
   });
   await db.insertMemberWithLogin(starterId, {
-    name: 'Camila Rocha', email: 'camila.starter@demo.com', phone: '(00) 90000-1011',
+    name: 'Camila Rocha', email: 'camila.starter@example.com', phone: '(00) 90000-1011',
     plan: 'Mensal Starter', status: 'Ativo', planEndDate: diaFuturo(25)
   });
   await db.insertMemberWithLogin(starterId, {
-    name: 'Bruno Tavares', email: 'bruno.starter@demo.com', phone: '(00) 90000-1012',
+    name: 'Bruno Tavares', email: 'bruno.starter@example.com', phone: '(00) 90000-1012',
     plan: 'Trimestral Starter', status: 'Ativo', planEndDate: diaFuturo(3)
   });
   await db.insertMemberWithLogin(starterId, {
-    name: 'Larissa Gomes', email: 'larissa.starter@demo.com', phone: '(00) 90000-1013',
+    name: 'Larissa Gomes', email: 'larissa.starter@example.com', phone: '(00) 90000-1013',
     plan: 'Mensal Starter', status: 'Pendente'
   });
   for (const eq of [
@@ -118,11 +118,11 @@ async function popular() {
     phone: '(00) 90000-0001', plan: 'Mensal', status: 'Ativo'
   });
   const maria = await db.insertMemberWithLogin(academyId, {
-    name: 'Maria Souza', email: 'maria@demo.com', phone: '(00) 90000-0002',
+    name: 'Maria Souza', email: 'maria@example.com', phone: '(00) 90000-0002',
     plan: 'Premium Inclusivo', status: 'Ativo', accessibilityNeeds: 'Alto contraste e fonte ampliada', accessibilityConsent: true
   }, 'seed-local');
   await db.insertMemberWithLogin(academyId, {
-    name: 'Pedro Lima', email: 'pedro@demo.com', phone: '(00) 90000-0003', plan: 'Estudante', status: 'Pendente'
+    name: 'Pedro Lima', email: 'pedro@example.com', phone: '(00) 90000-0003', plan: 'Estudante', status: 'Pendente'
   });
 
   const equipamentos = [];
@@ -223,8 +223,8 @@ async function popular() {
 
   await db.insertLead({
     nome: 'Roberto Alves',
-    whatsapp: '00900000011',
-    email: 'roberto@exemplo.com',
+    whatsapp: '(00) 90000-0011',
+    email: 'roberto@example.com',
     situacao_negocio: 'Já está em funcionamento',
     tamanho_alunos: '200 a 1.000 alunos',
     modalidades: ['Musculação', 'Funcional / Cross'],
@@ -238,8 +238,8 @@ async function popular() {
   });
   await db.insertLead({
     nome: 'Fernanda Dias',
-    whatsapp: '00900000012',
-    email: 'fernanda@pilatesstudio.com.br',
+    whatsapp: '(00) 90000-0012',
+    email: 'fernanda@example.com',
     situacao_negocio: 'Vou inaugurar',
     tamanho_alunos: 'Até 200 alunos',
     modalidades: ['Pilates', 'Yoga'],
@@ -255,8 +255,8 @@ async function popular() {
   await db.insertStudentLead({
     academy_id: academyId,
     nome: 'Lucas Mendes',
-    whatsapp: '00900000021',
-    email: 'lucas.mendes@exemplo.com',
+    whatsapp: '(00) 90000-0021',
+    email: 'lucas.mendes@example.com',
     cidade_informada: 'Campo Grande',
     modalidades: ['Musculação', 'Bike Indoor'],
     periodo_contato: 'Manhã',
@@ -268,7 +268,7 @@ async function popular() {
   await db.insertStudentLead({
     academy_id: academyId,
     nome: 'Juliana Costa',
-    whatsapp: '00900000022',
+    whatsapp: '(00) 90000-0022',
     email: null,
     cidade_informada: 'Campo Grande',
     modalidades: ['Pilates'],

@@ -114,21 +114,30 @@ function addVeu(nome, label, fgNome, lim) {
 }
 
 const SUPERFICIES = ['bg', 'surface', 'surface-muted'];
-for (const tema of Object.keys(temas)) {
-  for (const f of ['text', 'text-sec', 'text-muted', 'primary']) {
-    for (const s of SUPERFICIES) add('REQ', 4.5, tema, 'fg-' + f + ' × fg-' + s, f, s);
-  }
-  for (const s of ['primary', 'primary-hover']) add('REQ', 4.5, tema, 'fg-on-primary × fg-' + s, 'on-primary', s);
-  add('REQ', 4.5, tema, 'fg-on-primary × fg-danger (botão Excluir)', 'on-primary', 'danger');
-  add('REQ', 4.5, tema, 'fg-on-band × fg-band', 'on-band', 'band');
-  add('REQ', 4.5, tema, 'fg-on-band-sec × fg-band', 'on-band-sec', 'band');
+
+// Pares de cada tema como lista plana [limite, rótulo, texto, fundo]: uma única passada por
+// tema (custo linear nos pares), sem laços aninhados.
+const cruzar = (textos, fundos) => textos.flatMap(f => fundos.map(s => [f, s]));
+function paresDoTema() {
+  const pares = [];
+  const req = (lim, label, fgNome, bgNome) => pares.push(['REQ', lim, label, fgNome, bgNome]);
+  for (const [f, s] of cruzar(['text', 'text-sec', 'text-muted', 'primary'], SUPERFICIES)) req(4.5, 'fg-' + f + ' × fg-' + s, f, s);
+  for (const s of ['primary', 'primary-hover']) req(4.5, 'fg-on-primary × fg-' + s, 'on-primary', s);
+  req(4.5, 'fg-on-primary × fg-danger (botão Excluir)', 'on-primary', 'danger');
+  req(4.5, 'fg-on-band × fg-band', 'on-band', 'band');
+  req(4.5, 'fg-on-band-sec × fg-band', 'on-band-sec', 'band');
   for (const f of ['success', 'danger', 'warning']) {
-    for (const s of ['surface', 'surface-muted', f + '-soft']) add('REQ', 4.5, tema, 'fg-' + f + ' × fg-' + s, f, s);
+    for (const s of ['surface', 'surface-muted', f + '-soft']) req(4.5, 'fg-' + f + ' × fg-' + s, f, s);
   }
-  add('REQ', 4.5, tema, 'fg-primary × fg-primary-soft', 'primary', 'primary-soft');
-  for (const s of SUPERFICIES) add('REQ', 3.0, tema, 'fg-border-strong × fg-' + s, 'border-strong', s);
-  for (const s of ['bg', 'surface', 'band']) add('REQ', 3.0, tema, 'fg-focus-ring × fg-' + s, 'focus-ring', s);
-  add('INFO', 3.0, tema, 'fg-border × fg-surface (decorativo)', 'border', 'surface');
+  req(4.5, 'fg-primary × fg-primary-soft', 'primary', 'primary-soft');
+  for (const s of SUPERFICIES) req(3.0, 'fg-border-strong × fg-' + s, 'border-strong', s);
+  for (const s of ['bg', 'surface', 'band']) req(3.0, 'fg-focus-ring × fg-' + s, 'focus-ring', s);
+  pares.push(['INFO', 3.0, 'fg-border × fg-surface (decorativo)', 'border', 'surface']);
+  return pares;
+}
+const PARES = paresDoTema();
+for (const tema of Object.keys(temas)) {
+  for (const [cat, lim, label, fgNome, bgNome] of PARES) add(cat, lim, tema, label, fgNome, bgNome);
 }
 for (const nome of ['hero', 'faixa']) {
   addVeu(nome, 'fg-on-band', 'on-band', 4.5);

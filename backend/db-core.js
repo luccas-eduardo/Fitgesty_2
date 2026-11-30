@@ -21,6 +21,11 @@ function isLegacyHash(stored) {
   return Boolean(stored) && !String(stored).trim().includes(':');
 }
 
+const SHA256_HEX = /^[0-9a-f]{64}$/i;
+const scryptAsync = (senha, salt) => new Promise((resolve, reject) => {
+  crypto.scrypt(senha, salt, 64, (err, key) => (err ? reject(err) : resolve(key)));
+});
+
 function hashPassword(password) {
   const cleanPass = String(password || '').trim();
   const salt = crypto.randomBytes(16).toString('hex');
@@ -28,31 +33,70 @@ function hashPassword(password) {
   return `${salt}:${hash}`;
 }
 
+// Mesma saída de hashPassword, sem bloquear o event loop (~40 ms de scrypt por chamada).
+async function hashPasswordAsync(password) {
+  const cleanPass = String(password || '').trim();
+  const salt = crypto.randomBytes(16).toString('hex');
+  return `${salt}:${(await scryptAsync(cleanPass, salt)).toString('hex')}`;
+}
+
+const digest = (v) => crypto.createHash('sha256').update(String(v)).digest();
+
+// Ramo legado (sem ':'): SHA-256 sem sal OU texto puro. O hash armazenado NUNCA vale como senha
+// (senão quem lê o hash entra na conta, e o upgrade regravaria o hash como se fosse a senha).
+// Texto puro só vale quando o armazenado não tem cara de SHA-256 (64 hexadecimais).
+function verifyLegacy(cleanPass, cleanStored) {
+  if (SHA256_HEX.test(cleanStored)) {
+    if (cleanPass.toLowerCase() === cleanStored.toLowerCase()) return false;
+    return crypto.timingSafeEqual(digest(crypto.createHash('sha256').update(cleanPass).digest('hex')), digest(cleanStored.toLowerCase()));
+  }
+  return crypto.timingSafeEqual(digest(cleanPass), digest(cleanStored));
+}
+
+function parseScrypt(cleanStored) {
+  const [salt, key] = cleanStored.split(':');
+  if (!salt || !key || !/^[0-9a-f]+$/i.test(key)) return null;
+  return { salt, keyBuffer: Buffer.from(key, 'hex') };
+}
+
 function verifyPassword(password, stored) {
   if (!stored) return false;
   const cleanPass = String(password || '').trim();
   const cleanStored = String(stored).trim();
+  if (!cleanStored.includes(':')) return verifyLegacy(cleanPass, cleanStored);
 
-  if (!cleanStored.includes(':')) {
-    const sha256 = crypto.createHash('sha256').update(cleanPass).digest('hex');
-    return cleanPass === cleanStored || sha256 === cleanStored;
-  }
+  const parsed = parseScrypt(cleanStored);
+  if (!parsed) return false;
+  const derivedKey = crypto.scryptSync(cleanPass, parsed.salt, 64);
+  if (parsed.keyBuffer.length !== derivedKey.length) return false;
+  return crypto.timingSafeEqual(parsed.keyBuffer, derivedKey);
+}
 
-  const [salt, key] = cleanStored.split(':');
-  const keyBuffer = Buffer.from(key, 'hex');
-  const derivedKey = crypto.scryptSync(cleanPass, salt, 64);
-  if (keyBuffer.length !== derivedKey.length) return false;
-  return crypto.timingSafeEqual(keyBuffer, derivedKey);
+// Mesmas regras de verifyPassword, com scrypt assíncrono (caminho de login).
+async function verifyPasswordAsync(password, stored) {
+  if (!stored) return false;
+  const cleanPass = String(password || '').trim();
+  const cleanStored = String(stored).trim();
+  if (!cleanStored.includes(':')) return verifyLegacy(cleanPass, cleanStored);
+
+  const parsed = parseScrypt(cleanStored);
+  if (!parsed) return false;
+  const derivedKey = await scryptAsync(cleanPass, parsed.salt);
+  if (parsed.keyBuffer.length !== derivedKey.length) return false;
+  return crypto.timingSafeEqual(parsed.keyBuffer, derivedKey);
 }
 
 // Migração no primeiro login: regrava em scrypt um hash legado (texto puro/SHA-256) já validado.
 // Só chame depois de verifyPassword ter aprovado a senha. Devolve true se regravou.
+// Defesa extra: nunca regrava se a "senha" for o próprio valor armazenado.
 async function upgradeLegacyPassword(user, password) {
   if (!user || !user.id || !isLegacyHash(user.passwordHash)) return false;
+  if (String(password || '').trim().toLowerCase() === String(user.passwordHash).trim().toLowerCase()
+    && SHA256_HEX.test(String(user.passwordHash).trim())) return false;
   await sbFetch('users', {
     method: 'PATCH',
     query: `id=eq.${encodeURIComponent(user.id)}`,
-    body: { password_hash: hashPassword(password) }
+    body: { password_hash: await hashPasswordAsync(password) }
   });
   return true;
 }
@@ -94,8 +138,14 @@ async function sbFetch(table, { method = 'GET', query = '', body = null, single 
   return data;
 }
 
+// Só o erro específico de tabela inexistente: PGRST205 (cache do esquema), 42P01 (undefined_table) ou a
+// mensagem exata de relação ausente. "does not exist" solto NÃO vale: coluna ausente (42703), permissão,
+// rede e 5xx têm de propagar, senão um DELETE falho viraria sucesso silencioso.
 function isMissingTable(err) {
-  return err && (err.code === 'PGRST205' || err.code === '42P01' || /could not find the table|does not exist/i.test(err.message || ''));
+  if (!err) return false;
+  if (err.code === 'PGRST205' || err.code === '42P01') return true;
+  if (err.code) return false;
+  return /^could not find the table\b/i.test(err.message || '') || /^relation "[^"]+" does not exist$/i.test(err.message || '');
 }
 
 function isInvalidUuid(err) {
@@ -158,7 +208,9 @@ module.exports = {
   isLegacyHash,
   upgradeLegacyPassword,
   hashPassword,
+  hashPasswordAsync,
   verifyPassword,
+  verifyPasswordAsync,
   sbFetch,
   sbFetchPaginado,
   isMissingTable,

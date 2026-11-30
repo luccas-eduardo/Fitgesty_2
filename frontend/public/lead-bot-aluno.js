@@ -421,7 +421,7 @@
       } else if (s === 2) {
         bot.addMsg('chat-bubble-host', 'Quer informar um e-mail para contato? (Opcional — pode pular se preferir.)');
         renderText({
-          label: 'E-mail (opcional)', placeholder: 'contato@exemplo.com', type: 'email', optional: true, showBack: true,
+          label: 'E-mail (opcional)', placeholder: 'Seu e-mail', type: 'email', optional: true, showBack: true,
           value: state.answers.email, maxLen: 160,
           onSkip: function () {
             state.answers.email = '';

@@ -7,6 +7,7 @@
 */
 
 const db = require('../db');
+const dbCore = require('../db-core');
 const auth = require('../auth');
 const security = require('../security');
 const limits = require('../rate-limits');
@@ -28,8 +29,22 @@ function demoLoginEnabled() {
 // Hash fixo (gerado uma vez) usado só para equalizar o tempo de login de e-mails inexistentes.
 let hashFicticioCache = null;
 function hashFicticio() {
-  if (!hashFicticioCache) hashFicticioCache = db.hashPassword(require('node:crypto').randomBytes(16).toString('hex'));
+  if (!hashFicticioCache) {
+    const senha = require('node:crypto').randomBytes(16).toString('hex');
+    hashFicticioCache = typeof db.hashPassword === 'function' && db.hashPassword !== dbCore.hashPassword
+      ? Promise.resolve(db.hashPassword(senha))
+      : dbCore.hashPasswordAsync(senha);
+  }
   return hashFicticioCache;
+}
+
+// scrypt assíncrono no login (~40 ms por verificação não pode travar o event loop). O db.js reexporta a
+// versão síncrona; quando ela é a real usamos a assíncrona do db-core (mesmo formato de hash e mesmas
+// respostas). Um db substituído (dublê de teste) segue pelo seu próprio verifyPassword.
+function verificarSenha(senha, hash) {
+  return db.verifyPassword === dbCore.verifyPassword
+    ? dbCore.verifyPasswordAsync(senha, hash)
+    : Promise.resolve(db.verifyPassword(senha, hash));
 }
 
 function tooManyRequests(res, req, retryAfterSec, message) {
@@ -129,11 +144,12 @@ async function handleLogin(req, res) {
 
   if (!matchingUsers.length) {
     // E-mail inexistente: gasta o mesmo custo de scrypt para não revelar o cadastro pelo tempo de resposta.
-    db.verifyPassword(cleanPassword, hashFicticio());
+    await verificarSenha(cleanPassword, await hashFicticio());
     return loginFalhou();
   }
 
-  const validUsers = matchingUsers.filter(u => db.verifyPassword(cleanPassword, u.passwordHash));
+  const resultados = await Promise.all(matchingUsers.map(u => verificarSenha(cleanPassword, u.passwordHash)));
+  const validUsers = matchingUsers.filter((_, i) => resultados[i]);
   if (!validUsers.length) return loginFalhou();
 
   // Hash legado (texto puro/SHA-256) validou: regrava em scrypt agora. Falha na regravação não barra o login.
@@ -268,6 +284,13 @@ async function handleCaptacaoAluno(req, res) {
 }
 
 // ── PEDIDOS DE PRIVACIDADE (LGPD) — público, com rate limit por IP ──────────
+// Endereço mostrado ao titular após o pedido: vem do ambiente (nunca do código).
+// Ausente ou fora do formato = sem e-mail na resposta.
+function contatoPrivacidade() {
+  const v = String(process.env.PRIVACY_CONTACT_EMAIL || '').trim();
+  return v.length <= 160 && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(v) ? v : null;
+}
+
 async function handlePedidoPrivacidade(req, res) {
   const limite = limits.privacidadeLimiter.consume(security.clientIp(req));
   if (limite.blocked) {
@@ -279,9 +302,11 @@ async function handlePedidoPrivacidade(req, res) {
     return send(res, STATUS.BAD_REQUEST, { error }, {}, req);
   }
   await db.insertPedidoPrivacidade(value);
+  const contato = contatoPrivacidade();
   return send(res, STATUS.CREATED, {
     ok: true,
-    mensagem: 'Pedido registrado. A equipe FitGesty analisa e responde pelo contato informado, dentro do prazo legal.'
+    mensagem: 'Pedido registrado. A equipe FitGesty analisa e responde pelo contato informado, dentro do prazo legal.',
+    ...(contato ? { contato } : {})
   }, {}, req);
 }
 

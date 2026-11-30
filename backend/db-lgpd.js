@@ -6,8 +6,8 @@
   - Campo "acessibilidade" (dado de saúde): texto preenchido só é aceito com o
     consentimento explícito (accessibilityConsent === true) e a prova (quando e por
     quem) é gravada em members.accessibility_consent_at / accessibility_consent_by.
-  - Retenção: leads e pedidos de privacidade finalizados são apagados após 12 meses
-    (scripts/purgar-retencao.js).
+  - Retenção (ADR-014): leads (donos e alunos) aguardando_retorno/descartado e pedidos de
+    privacidade finalizados são apagados após 12 meses, em lote (scripts/purgar-retencao.js).
   =============================================================================
 */
 
@@ -77,6 +77,7 @@ async function deleteMember(id) {
 async function deleteAcademy(id) {
   const porAcademia = `academy_id=eq.${enc(id)}`;
   const apaga = (tabela) => orFallback(sbFetch(tabela, { method: 'DELETE', query: porAcademia }), null);
+  let removidas = null;
   try {
     const usuarios = await sbFetch('users', { query: porAcademia });
     await apagarBiometrias(porAcademia);
@@ -88,16 +89,29 @@ async function deleteAcademy(id) {
       await apaga(tabela);
     }
     await sbFetch('announcements', { method: 'DELETE', query: porAcademia });
-    await sbFetch('academies', { method: 'DELETE', query: `id=eq.${enc(id)}` });
+    removidas = await sbFetch('academies', { method: 'DELETE', query: `id=eq.${enc(id)}` });
   } catch (err) {
     if (!isInvalidUuid(err)) throw err;
   }
-  return { id };
+  // Só confirma o que foi de fato apagado: academia inexistente (ou id inválido) devolve null (404 na rota).
+  const apagou = Array.isArray(removidas) ? removidas.length > 0 : Boolean(removidas);
+  return apagou ? { id } : null;
 }
 
-// ── Retenção de 12 meses (leads e pedidos de privacidade finalizados) ─────
-const STATUS_FINAIS = ['concluido', 'descartado'];
+// ── Retenção de 12 meses (ADR-014) ─────────────────────────────────────────
+// Leads (donos e alunos): "aguardando_retorno" e "descartado" saem após 12 meses; novo, em_contato
+// e matriculado ficam (o lead é guardado até virar cliente). Pedidos de privacidade: concluido/descartado.
+// Acessos e treinos de alunos: o ADR-014 NÃO define prazo; por isso não há purga automática deles
+// (pendência registrada no relatório do achado L3; só são apagados na exclusão do aluno/academia).
+const STATUS_LEADS = ['aguardando_retorno', 'descartado'];
+const STATUS_RETENCAO = {
+  leads_demonstracao: STATUS_LEADS,
+  leads_alunos: STATUS_LEADS,
+  pedidos_privacidade: ['concluido', 'descartado']
+};
+const STATUS_FINAIS = ['concluido', 'descartado', 'aguardando_retorno'];
 const MESES_RETENCAO = 12;
+const TAMANHO_LOTE = 100;
 
 function limiteRetencao(agora = new Date(), meses = MESES_RETENCAO) {
   const d = new Date(agora.getTime());
@@ -105,11 +119,11 @@ function limiteRetencao(agora = new Date(), meses = MESES_RETENCAO) {
   return d;
 }
 
-// Expirado = status final E criado_em estritamente anterior ao limite. Data ausente/inválida é preservada.
-function selecionarExpirados(registros, agora = new Date(), meses = MESES_RETENCAO) {
+// Expirado = status elegível E criado_em estritamente anterior ao limite. Data ausente/inválida é preservada.
+function selecionarExpirados(registros, agora = new Date(), meses = MESES_RETENCAO, statuses = STATUS_FINAIS) {
   const limite = limiteRetencao(agora, meses).getTime();
   return (registros || []).filter((r) => {
-    if (!r || !STATUS_FINAIS.includes(String(r.status))) return false;
+    if (!r || !statuses.includes(String(r.status))) return false;
     const t = Date.parse(r.criado_em);
     return Number.isFinite(t) && t < limite;
   });
@@ -121,26 +135,37 @@ function exigirConfiguracao(env = process.env) {
   if (!env.SUPABASE_KEY) throw new Error('Configure SUPABASE_KEY antes de purgar.');
 }
 
-async function purgarTabela(tabela, agora, executar) {
-  const todos = await sbFetchPaginado(tabela, { query: 'select=id,status,criado_em&order=criado_em.asc,id.asc' });
-  const expirados = selecionarExpirados(todos, agora);
-  if (executar) {
-    for (const r of expirados) {
-      await sbFetch(tabela, { method: 'DELETE', query: `id=eq.${enc(r.id)}` });
-    }
+// Exclusão em lote: um DELETE por bloco de ids (filtro or=(id.eq.a,id.eq.b,...), aceito pelo
+// PostgREST e pelo banco local), em vez de uma requisição por linha.
+async function apagarEmLote(api, tabela, expirados) {
+  for (let i = 0; i < expirados.length; i += TAMANHO_LOTE) {
+    const filtro = expirados.slice(i, i + TAMANHO_LOTE).map((r) => `id.eq.${enc(r.id)}`).join(',');
+    await api.sbFetch(tabela, { method: 'DELETE', query: `or=(${filtro})` });
   }
+}
+
+async function purgarTabela(tabela, agora, executar, api) {
+  const todos = await orFallback(
+    api.sbFetchPaginado(tabela, { query: 'select=id,status,criado_em&order=criado_em.asc,id.asc' }), []
+  );
+  const expirados = selecionarExpirados(todos, agora, MESES_RETENCAO, STATUS_RETENCAO[tabela]);
+  if (executar) await apagarEmLote(api, tabela, expirados);
   return expirados.length;
 }
 
-async function purgarRetencao({ executar = false, agora = new Date() } = {}) {
-  const leads = await purgarTabela('leads_demonstracao', agora, executar);
-  const pedidos = await purgarTabela('pedidos_privacidade', agora, executar);
-  return { executado: Boolean(executar), leads, pedidos };
+// `deps` permite injetar sbFetch/sbFetchPaginado (testes); `leads` soma leads de donos e de alunos.
+async function purgarRetencao({ executar = false, agora = new Date(), deps = {} } = {}) {
+  const api = { sbFetch: deps.sbFetch || sbFetch, sbFetchPaginado: deps.sbFetchPaginado || sbFetchPaginado };
+  const leadsDonos = await purgarTabela('leads_demonstracao', agora, executar, api);
+  const leadsAlunos = await purgarTabela('leads_alunos', agora, executar, api);
+  const pedidos = await purgarTabela('pedidos_privacidade', agora, executar, api);
+  return { executado: Boolean(executar), leads: leadsDonos + leadsAlunos, pedidos };
 }
 
 module.exports = {
   montarCamposConsentimento,
   apagarPorFiltro,
+  STATUS_RETENCAO,
   limiteRetencao,
   selecionarExpirados,
   exigirConfiguracao,

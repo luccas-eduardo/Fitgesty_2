@@ -11,9 +11,20 @@ const crypto = require('node:crypto');
 // - Produção (NODE_ENV=production) SEM JWT_SECRET: o servidor recusa iniciar (um segredo aleatório
 //   por processo derrubaria todas as sessões a cada reinício e mascararia a falta de configuração).
 // - Desenvolvimento/teste: segredo aleatório por processo, com aviso (sessões caem ao reiniciar).
+const JWT_SECRET_MIN_PROD = 32;
+
 function resolveJwtSecret(env = process.env) {
   // Mantém o valor exatamente como configurado (não faz trim) para não invalidar tokens já emitidos.
-  if (typeof env.JWT_SECRET === 'string' && env.JWT_SECRET.trim()) return env.JWT_SECRET;
+  if (typeof env.JWT_SECRET === 'string' && env.JWT_SECRET.trim()) {
+    // Em produção um segredo curto é adivinhável por força bruta offline e permite forjar token de superadmin.
+    if (env.NODE_ENV === 'production' && env.JWT_SECRET.length < JWT_SECRET_MIN_PROD) {
+      throw new Error(
+        `[SEGURANÇA] JWT_SECRET muito curto em NODE_ENV=production (${env.JWT_SECRET.length} caracteres). ` +
+        `Use uma string aleatória com no mínimo ${JWT_SECRET_MIN_PROD} caracteres e reinicie o servidor.`
+      );
+    }
+    return env.JWT_SECRET;
+  }
   if (env.NODE_ENV === 'production') {
     throw new Error(
       '[SEGURANÇA] JWT_SECRET não definido em NODE_ENV=production. ' +

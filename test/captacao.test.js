@@ -524,7 +524,7 @@ test('produção supabase: UUID inválido (22P02) vira null/[] sem 500 e busca r
       assert.equal(await dbProd.updateAcademy('nao-existe', { cidade: 'SP' }), null);
       assert.equal(await dbProd.updateStudentLeadStatus('nao-existe', 'nao-existe', 'novo'), null);
       assert.deepEqual(await dbProd.getStudentLeadsByAcademy('nao-existe'), []);
-      assert.deepEqual(await dbProd.deleteAcademy('nao-existe'), { id: 'nao-existe' });
+      assert.equal(await dbProd.deleteAcademy('nao-existe'), null); // id inválido: nada apagado (rota responde 404)
       assert.deepEqual(await dbProd.searchActiveProAcademiesByCity('Campo Grande'), []);
       assert.ok(calls.some(u => u.includes('select=id,name,cidade,uf')));
     })().catch((e) => { console.error(e); process.exit(1); });

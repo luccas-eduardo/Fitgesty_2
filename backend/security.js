@@ -117,8 +117,11 @@ function warnTrustProxyAusente(env = process.env, log = console.warn) {
 // ── RATE LIMITING EM MEMÓRIA ──────────────────────────────────────────────
 // Janela fixa por chave. `now` é injetável para teste. Limitação: estado por processo (não distribuído)
 // e perdido ao reiniciar; em mais de uma instância o limite efetivo é N x max.
+// Todas as chaves usam a mesma janela e resetAt = now()+windowMs na criação, então a ordem de inserção
+// do Map é também a ordem de expiração: a expiração só olha a frente do Map (custo O(expiradas)),
+// nunca varre o mapa inteiro por requisição.
 function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
-  const entries = new Map(); // chave -> { count, resetAt }
+  const entries = new Map(); // chave -> { count, resetAt }, em ordem de inserção = ordem de expiração
 
   function live(key) {
     const e = entries.get(key);
@@ -130,33 +133,24 @@ function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
     return e;
   }
 
+  // Remove só as expiradas, da frente do Map; para na primeira ainda viva.
   function sweep() {
     const t = now();
-    for (const [k, e] of entries) if (e.resetAt <= t) entries.delete(k);
-  }
-  // Abre espaço para uma chave nova: expiradas primeiro, depois a mais antiga NÃO bloqueada.
-  // Chave com bloqueio ativo nunca é descartada (descartá-la liberaria o atacante). Falso = sem espaço.
-  function makeRoom() {
-    sweep();
-    if (entries.size < maxKeys) return true;
     for (const [k, e] of entries) {
-      if (e.count < max) { entries.delete(k); return true; }
+      if (e.resetAt > t) break;
+      entries.delete(k);
     }
-    return false;
   }
 
-  // Cheio de chaves bloqueadas: chave nova não pode burlar o teto (fail-closed até alguma expirar).
-  // Devolve o menor resetAt quando saturado, ou null.
+  // Mapa cheio mesmo após expirar as vencidas? Devolve o menor resetAt (a mais antiga), ou null se há espaço.
+  // Nunca evicta chave viva: contador com falhas recentes (ex.: vítima com 4/5) não pode ser liberado
+  // para dar lugar a chave nova. Saturado = chave nova recusada (fail-closed) até alguma expirar.
   function saturado() {
     if (entries.size < maxKeys) return null;
     sweep();
     if (entries.size < maxKeys) return null;
-    let menor = Infinity;
-    for (const e of entries.values()) {
-      if (e.count < max) return null;
-      if (e.resetAt < menor) menor = e.resetAt;
-    }
-    return menor;
+    for (const e of entries.values()) return e.resetAt;
+    return null;
   }
 
   const timer = setInterval(sweep, Math.max(1000, Math.min(windowMs, 60 * 1000)));
@@ -179,8 +173,8 @@ function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
     record(key) {
       let e = live(key);
       if (!e) {
-        if (entries.size >= maxKeys && !makeRoom()) return 0; // tudo bloqueado: recusa a chave nova
-        e ={ count: 0, resetAt: now() + windowMs };
+        if (saturado() !== null) return 0; // mapa cheio de chaves vivas: recusa a chave nova
+        e = { count: 0, resetAt: now() + windowMs };
         entries.set(key, e);
       }
       e.count += 1;
