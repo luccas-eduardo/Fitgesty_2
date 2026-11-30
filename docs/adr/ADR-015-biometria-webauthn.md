@@ -42,3 +42,9 @@ A arquitetura escolhida aproveita `response.getPublicKey()` (SPKI DER) e `respon
 
 - **Estado em memória (`Map` de desafios e `rate-limits`):** limitado a teto de 10.000 entradas com expiração automática; válido apenas para implantação em instância única (Render atual). Caso o FitGesty escale horizontalmente para múltiplas réplicas, será necessário mover os desafios para armazenamento compartilhado (ex.: tabela/Redis) em ADR futuro.
 - **Privacidade no aparelho compartilhado:** o WebAuthn valida o autenticador da plataforma, mas o servidor não distingue qual digital/rosto cadastrado no sistema operacional foi utilizado; a tela do aluno exibe aviso explícito recomendando cadastro apenas em aparelho pessoal.
+
+## Risco residual aceito: enumeração por tamanho do credentialId
+
+O `POST /api/webauthn/login-options` (sem sessão) devolve sempre o mesmo número de entradas em `allowCredentials`, igual ao teto de credenciais por aluno (5). As credenciais reais são completadas com ids sintéticos determinísticos (HMAC do e-mail e do índice, com segredo do servidor) e a lista é embaralhada de forma determinística por e-mail, então nem a quantidade nem a posição revelam quais ids são reais. O tamanho de cada id sintético acompanha o das credenciais reais do mesmo usuário e, sem credencial, usa 32 bytes.
+
+Risco residual: um e-mail sem passkey recebe ids de 32 bytes, enquanto um e-mail cujo autenticador gera ids de outro tamanho (por exemplo, 20 bytes) mostra esse tamanho. Um atacante que conheça os tamanhos típicos pode inferir, com baixa confiança, que o e-mail tem passkey. Não revela dado pessoal além da existência de biometria, e o endpoint mantém limitação de tentativas por IP e por e-mail. Risco aceito; a revisão cabe se o FitGesty passar a aceitar autenticadores com tamanhos de id muito diversos.

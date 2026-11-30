@@ -41,6 +41,7 @@ O teste `proteção` em `test/leads.test.js` proíbe que a LP e os chats iniciem
 
 - A limpeza dos 12 meses depende de alguém lembrar. Rotina manual até existir automação: uma vez por mês, o superadmin exclui os leads com status `aguardando_retorno` ou `descartado` criados há mais de 12 meses (`criado_em` em `leads_alunos`; data de criação na tabela de leads de donos).
 - O e-mail pessoal do fundador fica público na LP, sujeito a spam.
+- Nota posterior: a rotina manual acima deixou de ser a única via; agora existe o script `scripts/purgar-retencao.js`, que aplica a purga de 12 meses. A decisão original acima permanece como registrada.
 
 ### Neutras/Riscos Mitigados
 

@@ -101,9 +101,9 @@ npm run dev:local    # sobe o servidor em http://localhost:3000 usando o banco l
 
 | Perfil | E-mail | Senha |
 | :--- | :--- | :--- |
-| Superadmin | `mestre@example.com` | `12345` |
-| Admin (Academia Demo) | `dono@example.com` | `123456` |
-| Aluno | `aluno@example.com` | `123456` |
+| Superadmin | `mestre@example.com` | `mestre123` |
+| Admin (Academia Demo) | `dono@example.com` | `senha1234` |
+| Aluno | `aluno@example.com` | `senha1234` |
 
 Para usar outro arquivo, defina `FITGESTY_LOCAL_DB_PATH`. O modo local é só para desenvolvimento: não use em produção.
 
