@@ -11,7 +11,7 @@
   var alunoOriginal = { phone: '', accessibilityNeeds: '' };
 
   var TXT_FINALIDADE = 'Dado de saúde, opcional: usado só para orientar o treino.';
-  var TXT_CONSENTIMENTO = 'Autorizo o uso desta informação para adaptar meu treino';
+  var TXT_CONSENTIMENTO = 'O aluno autorizou o uso desta informação para adaptar o treino';
   var EMAIL_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@]{2,}$/;
 
   var CAMPOS = [

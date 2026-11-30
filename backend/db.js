@@ -294,10 +294,8 @@ async function insertMemberWithLogin(academyId, data, gestorId) {
     query: `academy_id=eq.${encodeURIComponent(academyId)}&email=eq.${encodeURIComponent(cleanEmail)}&limit=1`,
     single: true
   });
-  if (dup) {
-    const e = new Error(`Este e-mail já está cadastrado nesta academia (aluno: ${dup.name}, status: ${dup.status}).`);
-    e.statusCode = 409;
-    throw e;
+  if (dup || await getUserByEmail(cleanEmail)) {
+    throw Object.assign(new Error(MSG_EMAIL_INDISPONIVEL), { statusCode: 409 });
   }
 
   const memberId = crypto.randomUUID();
@@ -473,8 +471,8 @@ const EQUIP_SITUACOES = ['Operacional', 'Em manutenção', 'Quebrado', 'Fora de 
 const EQUIP_CATEGORIAS = ['Musculação', 'Cardio', 'Funcional', 'Outro'];
 
 async function getEquipamentos(academyId) {
-  const q = academyId ? `academy_id=eq.${encodeURIComponent(academyId)}&order=created_at.desc` : 'order=created_at.desc';
-  const rows = await sbFetch('equipamentos', { query: q });
+  if (!academyId) return [];
+  const rows = await sbFetch('equipamentos', { query: `academy_id=eq.${encodeURIComponent(academyId)}&order=created_at.desc` });
   return (rows || []).map(mapEquipamento);
 }
 

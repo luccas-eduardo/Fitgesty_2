@@ -173,9 +173,13 @@ test('D3 feliz: avisos e tarefas da academia voltam só os dela', async () => {
 test('D3 borda: academyId falsy devolve lista vazia, sem vazar outras academias', async () => {
   await db.insertAnnouncement(acadB.id, { title: 'Aviso B2', message: 'y' });
   await db.insertTask(acadB.id, { title: 'Tarefa B' });
+  await db.insertEquipamento(acadB.id, { name: 'Supino B' });
   for (const v of [undefined, null, '', 0]) {
     assert.deepEqual(await db.getAnnouncements(v), []);
     assert.deepEqual(await db.getTasks(v), []);
+    assert.deepEqual(await db.getMembers(v), []);
+    assert.deepEqual(await db.getEquipamentos(v), []);
+    assert.deepEqual(await db.getTreinosAcademia(v), []);
   }
 });
 
@@ -213,7 +217,26 @@ test('D5 erro: o painel do gestor não fala na primeira pessoa do aluno', () => 
   const trecho = admin.slice(admin.indexOf('id="memAccessConsent"'), admin.indexOf('id="memAccessConsent"') + 200);
   assert.match(trecho, /O aluno autorizou o uso desta informação para adaptar o treino/);
   assert.doesNotMatch(trecho, /meu treino/);
+  const editar = ler('frontend/public/admin-aluno-editar.js');
+  assert.match(editar, /O aluno autorizou o uso desta informação para adaptar o treino/);
+  assert.doesNotMatch(editar, /meu treino/);
   assert.match(ler('frontend/public/aluno.html'), /Autorizo o uso desta informação para adaptar meu treino/);
+});
+
+test('D1-POST: POST /api/members devolve 409 uniforme em conflito próprio ou cross-tenant e limita sondagem', async () => {
+  const propria = await call('POST', '/api/members', { token: tokenA, body: { name: 'Dup A', email: 'a2-r3@teste.com', password: 'senha1234' } });
+  const outra = await call('POST', '/api/members', { token: tokenA, body: { name: 'Dup B', email: 'aluno-b2-r3@teste.com', password: 'senha1234' } });
+  assert.equal(propria.status, 409);
+  assert.equal(outra.status, 409);
+  assert.equal(propria.body.error, outra.body.error);
+  assert.equal(propria.body.error, 'Este e-mail não pode ser usado. Escolha outro.');
+  for (let i = 0; i < 28; i += 1) {
+    const r = await call('POST', '/api/members', { token: tokenA, body: { name: `Sonda ${i}`, email: 'aluno-b2-r3@teste.com', password: 'senha1234' } });
+    assert.equal(r.status, 409);
+  }
+  const bloq = await call('POST', '/api/members', { token: tokenA, body: { name: 'Sonda 31', email: 'aluno-b2-r3@teste.com', password: 'senha1234' } });
+  assert.equal(bloq.status, 429);
+  assert.ok(Number(bloq.headers['retry-after']) >= 1);
 });
 
 // ── D6: status de pedidos de privacidade ──────────────────────────────────

@@ -198,8 +198,8 @@ test('telas: o campo mostra a finalidade e tem a caixa de consentimento (painel,
   const editar = ler('frontend/public/admin-aluno-editar.js');
   for (const [nome, src] of [['admin.html', admin], ['aluno.html', aluno], ['admin-aluno-editar.js', editar]]) {
     assert.ok(src.includes(FINALIDADE), `${nome} sem o texto de finalidade`);
-    // O painel do gestor fala na terceira pessoa; o portal do aluno e o formulário de edição, na primeira.
-    assert.ok(src.includes(nome === 'admin.html' ? CONSENT_GESTOR : CONSENT), `${nome} sem a caixa de consentimento`);
+    // O painel do gestor e o formulário de edição falam na terceira pessoa; o portal do aluno, na primeira.
+    assert.ok(src.includes(nome === 'aluno.html' ? CONSENT : CONSENT_GESTOR), `${nome} sem a caixa de consentimento`);
   }
   assert.match(admin, /id="memAccessConsent"[^>]*type="checkbox"|type="checkbox"[^>]*id="memAccessConsent"/);
   assert.match(aluno, /id="perfilAccessConsent"[^>]*type="checkbox"|type="checkbox"[^>]*id="perfilAccessConsent"/);

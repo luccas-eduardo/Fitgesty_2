@@ -17,9 +17,24 @@ const { createRateLimiter } = require('../security');
 // Trocas de e-mail de aluno por admin: reduz a enumeração de e-mails de outras academias (o e-mail de
 // login é único no sistema todo, então o conflito em si não some; só fica caro de varrer).
 const TROCAS_EMAIL_MAX = 10;
+const CADASTROS_EMAIL_MAX = 30;
 const TROCAS_EMAIL_JANELA_MS = 60 * 60 * 1000;
 const limiteTrocaEmail = createRateLimiter({ max: TROCAS_EMAIL_MAX, windowMs: TROCAS_EMAIL_JANELA_MS });
-const resetLimiteTrocaEmail = () => limiteTrocaEmail.reset();
+const limiteCadastroEmail = createRateLimiter({ max: CADASTROS_EMAIL_MAX, windowMs: TROCAS_EMAIL_JANELA_MS });
+const resetLimiteTrocaEmail = () => { limiteTrocaEmail.reset(); limiteCadastroEmail.reset(); };
+
+function checarLimiteEmail(res, req, limiter, chave) {
+  const bloqueio = limiter.peek(chave);
+  if (bloqueio.blocked) {
+    send(res, STATUS.TOO_MANY_REQUESTS, {
+      error: 'Muitas trocas de e-mail em pouco tempo. Tente novamente mais tarde.',
+      retryAfterSec: bloqueio.retryAfterSec
+    }, { 'Retry-After': String(bloqueio.retryAfterSec) }, req);
+    return true;
+  }
+  limiter.record(chave);
+  return false;
+}
 
 // Data de vencimento do plano do aluno: vazia (sem data) ou AAAA-MM-DD válida.
 const dataIsoValida = (v) => v === undefined || v === null || v === ''
@@ -87,6 +102,9 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       return done(STATUS.BAD_REQUEST, { error: 'Informe nome e e-mail do aluno.' });
     }
     if (collection === 'members' && !dataIsoValida(payload.planEndDate)) return done(STATUS.BAD_REQUEST, { error: MSG_DATA_VENCIMENTO });
+    if (collection === 'members' && checarLimiteEmail(res, req, limiteCadastroEmail, String(session.userId || academyId))) {
+      return true;
+    }
     try {
       let created = null;
       if (collection === 'members') created = await db.insertMemberWithLogin(academyId, payload, session.userId);
@@ -97,7 +115,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       if (err.statusCode === 409) return done(STATUS.CONFLICT, { error: err.message });
       if (err.validation) return done(STATUS.BAD_REQUEST, { error: err.message });
       if (err.code === '23505' || (err.message && err.message.includes('duplicate'))) {
-        return done(STATUS.BAD_REQUEST, { error: 'Já existe um aluno cadastrado com este e-mail.' });
+        return done(STATUS.CONFLICT, { error: 'Este e-mail não pode ser usado. Escolha outro.' });
       }
       console.error(`[${collection}] erro ao criar:`, err.message);
       return done(STATUS.SERVER_ERROR, { error: 'Não foi possível salvar agora. Tente novamente.' });
@@ -116,16 +134,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       if (!dataIsoValida(payload.planEndDate)) return done(STATUS.BAD_REQUEST, { error: MSG_DATA_VENCIMENTO });
       if (payload.email !== undefined
         && String(payload.email || '').trim().toLowerCase() !== String(existing.email || '').trim().toLowerCase()) {
-        const chave = String(session.userId || academyId);
-        const bloqueio = limiteTrocaEmail.peek(chave);
-        if (bloqueio.blocked) {
-          send(res, STATUS.TOO_MANY_REQUESTS, {
-            error: 'Muitas trocas de e-mail em pouco tempo. Tente novamente mais tarde.',
-            retryAfterSec: bloqueio.retryAfterSec
-          }, { 'Retry-After': String(bloqueio.retryAfterSec) }, req);
-          return true;
-        }
-        limiteTrocaEmail.record(chave);
+        if (checarLimiteEmail(res, req, limiteTrocaEmail, String(session.userId || academyId))) return true;
       }
       const camposPermitidos = {};
       if (payload.name !== undefined) camposPermitidos.name = payload.name;

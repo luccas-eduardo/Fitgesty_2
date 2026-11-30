@@ -159,9 +159,8 @@ async function getTreinosAluno(alunoId, limit = 30) {
 }
 
 async function getTreinosAcademia(academyId, limit = 40) {
-  const q = academyId
-    ? `academy_id=eq.${encodeURIComponent(academyId)}&order=data_hora.desc&limit=${limit}`
-    : `order=data_hora.desc&limit=${limit}`;
+  if (!academyId) return [];
+  const q = `academy_id=eq.${encodeURIComponent(academyId)}&order=data_hora.desc&limit=${limit}`;
   return ((await orFallback(sbFetch('treinos', { query: q }), [])) || []).map(mapTreino);
 }
 
