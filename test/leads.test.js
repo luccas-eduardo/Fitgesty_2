@@ -607,7 +607,11 @@ test('bot: suporta open({contexto}), mount(el), 10 etapas, voltar/corrigir e blo
 test('proteção: LP e bot não disparam contato automático e demo/seed usam apenas DDD 00', () => {
   const pubDir = path.join(__dirname, '../frontend/public');
   const proibidos = /wa\.me|api\.whatsapp|whatsapp\.com|tel:|sms:|mailto:|window\.open|location\.(href\s*=|assign|replace)/i;
-  for (const arq of ['lead-bot.js', 'lead-bot-aluno.js', 'landing.js', 'index.html']) {
+  // lead-bot.js (consultor B2B) abre o WhatsApp só após o clique em "Enviar pelo WhatsApp".
+  const leadBot = fs.readFileSync(path.join(pubDir, 'lead-bot.js'), 'utf8');
+  assert.match(leadBot, /https:\/\/wa\.me\/' \+ WHATSAPP_DESTINO/);
+  assert.match(leadBot, /WHATSAPP_DESTINO = '5567984515275'/);
+  for (const arq of ['lead-bot-aluno.js', 'landing.js', 'index.html']) {
     const caminho = path.join(pubDir, arq);
     if (!fs.existsSync(caminho)) continue;
     const conteudo = fs.readFileSync(caminho, 'utf8');
