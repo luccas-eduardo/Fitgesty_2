@@ -10,6 +10,8 @@
   var TAMANHOS = ['Até 200 alunos', '200 a 1.000 alunos', 'Mais de 1.000 alunos ou rede'];
   var MODALIDADES = ['Musculação', 'Funcional / Cross', 'Pilates', 'Lutas', 'Bike Indoor', 'Yoga', 'Natação', 'Dança', 'Outras'];
   var OBJETIVOS = ['Gestão financeira & redução de churn', 'Controle de acesso (catraca)', 'Captação de alunos', 'Portal do aluno'];
+  // WhatsApp que recebe a conversa ao final do atendimento (DDI 55 + DDD 67).
+  var WHATSAPP_DESTINO = '5567984515275';
   var LGPD_TEXTO = 'Seus dados serão usados apenas para este atendimento. Você pode pedir a exclusão a qualquer momento. Se você não virar cliente, guardamos por até 12 meses.';
   var EMAIL_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@]{2,}$/;
   var STEP_META = [
@@ -400,7 +402,7 @@
         this.addMsg('chat-bubble-host', 'Antes de revisar e enviar, precisamos da sua confirmação de privacidade (LGPD).');
         this.renderLgpdStep();
       } else if (s === 9) {
-        this.addMsg('chat-bubble-host', 'Confira o resumo das suas respostas abaixo. Se estiver tudo certo, clique em Enviar.');
+        this.addMsg('chat-bubble-host', 'Confira o resumo das suas respostas abaixo. Se estiver tudo certo, clique em Enviar pelo WhatsApp — abriremos uma nova guia com a mensagem pronta.');
         this.renderSummaryStep();
       }
       this.focusCurrentControl();
@@ -617,7 +619,7 @@
         var open = editPicker.hidden; editPicker.hidden = !open;
         fixBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
       });
-      var sendBtn = el('button', 'chat-primary-btn', 'Enviar');
+      var sendBtn = el('button', 'chat-primary-btn', 'Enviar pelo WhatsApp');
       sendBtn.type = 'button';
       sendBtn.addEventListener('click', () => this.submitLead(sendBtn));
       right.appendChild(fixBtn); right.appendChild(sendBtn); actions.appendChild(right);
@@ -635,27 +637,65 @@
       };
     }
 
+    buildWhatsappMessage() {
+      var a = this.answers;
+      var linhas = [
+        'Olá! Vim pelo site da FitGesty e gostaria de tirar dúvidas sobre o sistema para a minha academia.',
+        '',
+        '*Nome:* ' + a.nome,
+        '*WhatsApp:* ' + a.whatsapp,
+        '*E-mail:* ' + a.email,
+        '*Situação:* ' + a.situacao_negocio,
+        '*Operação:* ' + a.tamanho_alunos,
+        '*Modalidades:* ' + (a.modalidades || []).join(', '),
+        '*Objetivo:* ' + a.objetivo
+      ];
+      if (a.nome_academia) linhas.push('*Academia:* ' + a.nome_academia);
+      if (a.cidade) linhas.push('*Cidade:* ' + a.cidade);
+      if (a.observacao) linhas.push('*Observação:* ' + a.observacao);
+      return linhas.join('\n');
+    }
+
+    whatsappUrl() {
+      return 'https://wa.me/' + WHATSAPP_DESTINO + '?text=' + encodeURIComponent(this.buildWhatsappMessage());
+    }
+
     async submitLead(sendBtn) {
       if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = 'Enviando...'; }
+      // A guia é aberta no próprio clique (antes do fetch) para o navegador não bloquear o pop-up.
+      var tab = null;
+      try {
+        if (typeof window.open === 'function') {
+          tab = window.open('about:blank', '_blank');
+          if (tab) tab.opener = null;
+        }
+      } catch (_) { tab = null; }
+
+      // Registro no funil é "melhor esforço": a conversa no WhatsApp acontece de qualquer forma.
       try {
         var res = await fetch('/api/leads/capturar', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(this.buildPayload())
         });
-        var data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Não foi possível concluir o envio.');
-        this.submitted = true;
-        this.inputAreaEl.innerHTML = '';
-        if (this.progressFillEl) this.progressFillEl.style.width = '100%';
-        this.addMsg('chat-bubble-host', 'Perfeito, ' + this.answers.nome + '! Recebemos os dados da sua academia e já encaminhamos para o time de especialistas.');
-        this.renderNextStepsCard();
-      } catch (err) {
-        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = 'Enviar'; }
-        this.showError(err.message || 'Falha momentânea ao enviar. Suas respostas foram mantidas; tente novamente.');
-      }
+        await res.json().catch(() => ({}));
+      } catch (_) { /* segue para o WhatsApp mesmo assim */ }
+
+      var url = this.whatsappUrl();
+      var aberto = false;
+      try {
+        if (tab && !tab.closed) { tab.location.href = url; aberto = true; }
+      } catch (_) { aberto = false; }
+
+      this.submitted = true;
+      this.inputAreaEl.innerHTML = '';
+      if (this.progressFillEl) this.progressFillEl.style.width = '100%';
+      this.addMsg('chat-bubble-host', 'Perfeito, ' + this.answers.nome + '! ' + (aberto
+        ? 'Abrimos o WhatsApp em uma nova guia com as respostas já escritas — é só enviar a mensagem.'
+        : 'Seu navegador bloqueou a nova guia. Use o botão abaixo para abrir o WhatsApp com as respostas já escritas.'));
+      this.renderNextStepsCard(url);
     }
 
-    renderNextStepsCard() {
+    renderNextStepsCard(whatsUrl) {
       var ctaBox = el('div', 'chat-completion-cta');
       var badge = el('p', 'chat-success-badge');
       badge.appendChild(svgIcon(['M20 6L9 17l-5-5'], 'chat-feedback-icon'));
@@ -677,6 +717,16 @@
       nextBox.appendChild(ol);
       ctaBox.appendChild(badge);
       ctaBox.appendChild(nextBox);
+      if (whatsUrl) {
+        var wa = el('a', 'chat-primary-btn', 'Abrir WhatsApp');
+        wa.href = whatsUrl;
+        wa.target = '_blank';
+        wa.rel = 'noopener noreferrer';
+        wa.style.display = 'inline-block';
+        wa.style.textAlign = 'center';
+        wa.style.textDecoration = 'none';
+        ctaBox.appendChild(wa);
+      }
       ctaBox.appendChild(el('p', 'chat-next-note', 'Seus dados serão usados apenas para responder a este atendimento.'));
       this.messagesEl.appendChild(ctaBox);
       if (this.inputAreaEl) this.inputAreaEl.hidden = true;
